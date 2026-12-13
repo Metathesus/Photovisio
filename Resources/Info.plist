@@ -15,9 +15,9 @@
     <key>CFBundleIconFile</key>
     <string>Glance</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.6.30</string>
+    <string>0.6.31</string>
     <key>CFBundleVersion</key>
-    <string>39</string>
+    <string>40</string>
     <key>NSHumanReadableCopyright</key>
     <string>Free software under the GNU GPL, version 3.</string>
     <key>LSMinimumSystemVersion</key>
