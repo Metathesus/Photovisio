@@ -43,6 +43,9 @@ D2D1_MATRIX_3X2_F matrix(float m11, float m12, float m21, float m22) {
 
 }  // namespace
 
+void runUpdateTests();
+extern int updateFailures;
+
 int wmain() {
     const Decoded stored = sample();
 
@@ -68,5 +71,8 @@ int wmain() {
     }
 
     std::printf(failures ? "%d failed\n" : "All orientation checks passed\n", failures);
-    return failures ? 1 : 0;
+
+    runUpdateTests();
+    std::printf(updateFailures ? "%d update checks failed\n" : "All update checks passed\n", updateFailures);
+    return failures || updateFailures ? 1 : 0;
 }

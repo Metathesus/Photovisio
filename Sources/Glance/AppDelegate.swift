@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         didLaunch = true
+        Updater.cleanUp()  // what an earlier update left behind
         // Paths given on the command line, e.g. `swift run -c release Glance ~/Pictures/big.tif`.
         let fileManager = FileManager.default
         let arguments = CommandLine.arguments.dropFirst().filter { fileManager.fileExists(atPath: $0) }
@@ -44,6 +45,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true
+    }
+
+    /// Only when chosen: one request to GitHub, then Update Now if there's a newer Glance.
+    @objc func checkForUpdates(_ sender: Any?) {
+        Updater.check()
     }
 
     @objc func showSettings(_ sender: Any?) {

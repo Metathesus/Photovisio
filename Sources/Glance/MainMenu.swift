@@ -12,6 +12,7 @@ enum MainMenu {
         let main = NSMenu()
         main.addItem(submenu(appName, [
             item("About \(appName)", #selector(AppDelegate.showAbout(_:)), ""),
+            item("Check for Updates…", #selector(AppDelegate.checkForUpdates(_:)), ""),
             .separator(),
             item("Settings…", #selector(AppDelegate.showSettings(_:)), ","),
             item("Make Glance the Default App…", #selector(AppDelegate.makeGlanceDefault(_:)), ""),

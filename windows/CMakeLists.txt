@@ -13,9 +13,9 @@ set(SYSTEM_LIBS windowscodecs ole32 oleaut32 uuid shlwapi user32 shcore)
 # The viewer: a GUI app with no runtime to install.
 add_executable(Glance WIN32
     src/main.cpp src/Viewer.cpp src/Settings.cpp src/SettingsDialog.cpp
-    src/Adjustments.cpp src/AdjustmentsDialog.cpp src/Editing.cpp src/ParameterStore.cpp src/PasswordDialog.cpp src/Video.cpp src/FileTypes.cpp
+    src/Adjustments.cpp src/AdjustmentsDialog.cpp src/Editing.cpp src/ParameterStore.cpp src/PasswordDialog.cpp src/Video.cpp src/FileTypes.cpp src/UpdateCheck.cpp src/Updater.cpp
     ${CORE_SOURCES} glance.rc)
-target_link_libraries(Glance PRIVATE d2d1 d3d11 dxgi dxguid dwrite dwmapi comdlg32 comctl32 shell32 gdi32 ${SYSTEM_LIBS})
+target_link_libraries(Glance PRIVATE d2d1 d3d11 dxgi dxguid dwrite dwmapi comdlg32 comctl32 shell32 gdi32 bcrypt ${SYSTEM_LIBS})
 
 # Console tools: decode timing, and test images for it.
 add_executable(glance-bench tools/bench.cpp ${CORE_SOURCES})
@@ -24,7 +24,7 @@ add_executable(make-test-images tools/make_test_images.cpp)
 target_link_libraries(make-test-images PRIVATE windowscodecs ole32 oleaut32 uuid)
 
 # Checks for code that writes to the user's files: run glance-tests.exe (CI does, on every build).
-add_executable(glance-tests tests/editing_test.cpp src/Editing.cpp)
+add_executable(glance-tests tests/editing_test.cpp tests/update_test.cpp src/Editing.cpp src/UpdateCheck.cpp)
 target_link_libraries(glance-tests PRIVATE windowscodecs ole32 oleaut32 uuid)
 
 # Explorer thumbnails for PDFs (first page, via the same pdfium.dll). Registered per user with

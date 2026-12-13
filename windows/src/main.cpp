@@ -1,11 +1,13 @@
 #include "AdjustmentsDialog.h"
 #include "SettingsDialog.h"
+#include "Updater.h"
 #include "Viewer.h"
 
 #include <shellapi.h>
 
 #include <iterator>
 #include <string>
+#include <thread>
 #include <vector>
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
@@ -15,7 +17,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     std::vector<std::wstring> paths;
     int argc = 0;
     if (LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc)) {
+        // "Glance update" and the update's own steps stop here, before any window.
+        if (int code = 0; Updater::handleCommandLine(argc, argv, code)) {
+            LocalFree(argv);
+            CoUninitialize();
+            return code;
+        }
         for (int i = 1; i < argc; ++i) {
+            if (std::wstring(argv[i]) == L"--wait-for") {
+                ++i;  // and its process id
+                continue;
+            }
             if (argv[i][0] == L'-') continue;
             wchar_t full[MAX_PATH * 8];
             DWORD length = GetFullPathNameW(argv[i], static_cast<DWORD>(std::size(full)), full, nullptr);
@@ -34,6 +46,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
         viewer.show(showCommand);
         // Started without a file: ask for one, and if you'd rather not, there's nothing to show.
         if (paths.empty() && !viewer.openDialog()) viewer.close();
+        // Files a previous update left behind (renamed *.old, its download): off the UI thread.
+        std::thread(Updater::cleanUpAfterUpdate).detach();
 
         MSG message;
         while (GetMessageW(&message, nullptr, 0, 0) > 0) {

@@ -1318,7 +1318,10 @@ void Viewer::command(int id) {
         moveToRecycleBin();
         break;
     case CmdSettings:
-        SettingsDialog::show(hwnd_, &settings_, [this] { applySettings(); });
+        SettingsDialog::show(hwnd_, &settings_, [this] { applySettings(); }, [this] {
+            const std::wstring* path = navigator_.current();
+            return path ? *path : std::wstring();
+        });
         break;
     case CmdAbout: {
         // With Glance's own icon. What's included depends on the DLLs beside Glance.exe.

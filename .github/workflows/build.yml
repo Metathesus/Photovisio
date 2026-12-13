@@ -25,6 +25,8 @@ concurrency:
 jobs:
   build:
     runs-on: macos-15
+    permissions:
+      contents: write  # a tag's build attaches its download to that tag's (draft) release
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -34,6 +36,9 @@ jobs:
 
       - name: Video libraries (pinned, hash-checked)
         run: ./scripts/fetch-mac-deps.sh
+
+      - name: Tests (the update picker)
+        run: swift test
 
       - name: Build Glance.app
         run: ./scripts/bundle.sh
@@ -49,11 +54,30 @@ jobs:
           cp THIRD-PARTY-NOTICES.md build/dmg/THIRD-PARTY-NOTICES.txt
           # Drag-to-install layout: the app next to a link to /Applications.
           ln -s /Applications build/dmg/Applications
-          hdiutil create -volname Glance -srcfolder build/dmg -ov -format UDZO build/Glance.dmg
+          version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Resources/Info.plist)
+          # The updater compares the running version with release tags: a tag's build must be that version.
+          if [ "${{ github.ref_type }}" = "tag" ] && [ "${{ github.ref_name }}" != "v$version" ]; then
+            echo "Tag ${{ github.ref_name }} doesn't match Info.plist ($version)" >&2; exit 1
+          fi
+          echo "DMG=Glance-mac-v$version.dmg" >> "$GITHUB_ENV"
+          hdiutil create -volname Glance -srcfolder build/dmg -ov -format UDZO "build/Glance-mac-v$version.dmg"
+
+      - name: Attach to the release (tags only)
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A draft until it's checked and published by hand: the updater never offers drafts.
+          # GitHub adds each file's SHA-256 digest, which the updater checks before installing.
+          tag="${{ github.ref_name }}"
+          if ! gh release view "$tag" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release create "$tag" --repo "${{ github.repository }}" --draft --title "Glance ${tag#v}" --notes "Release notes to follow." || sleep 10
+          fi
+          gh release upload "$tag" "build/$DMG" --repo "${{ github.repository }}" --clobber
 
       - uses: actions/upload-artifact@v4
         with:
           name: Glance-dmg
-          path: build/Glance.dmg
+          path: build/Glance-mac-v*.dmg
           # Each push makes a new one; old DMGs aren't worth the storage.
           retention-days: 7

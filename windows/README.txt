@@ -13,6 +13,9 @@ each kind of file in Default apps. Its files then show Glance's icons in Explore
 GlanceThumbnails.dll shows the first page of each PDF as its thumbnail in Explorer. Turn it on
 with right-click > Show PDF covers in Explorer (Windows asks for administrator permission once).
 
+To update, open Settings > Updates and press Check for updates (Glance never looks by itself),
+then Update now. Or run "Glance update" at a command prompt to check.
+
 Settings are kept beside Glance.exe (Glance.ini, Pages.ini, Parameters.ini), so copying this
 folder takes them along.
 

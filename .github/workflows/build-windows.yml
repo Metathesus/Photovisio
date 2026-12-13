@@ -21,6 +21,8 @@ concurrency:
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: write  # a tag's build attaches its download to that tag's (draft) release
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -65,12 +67,18 @@ jobs:
           $dll = (Get-FileHash mpv/libmpv-2.dll -Algorithm SHA256).Hash
           if ($dll -ne '04E4D27DC385DC18DDD93FBE69C75E635B864F3C6EC53A9122DF54C2F7842F4A') { throw "libmpv-2.dll is $dll" }
 
-      - name: Make the download (Glance-windows.zip)
+      - name: Make the download (Glance-win-v<version>.zip)
         shell: pwsh
         run: |
           # Built from a clean folder every time, so nothing from a test run (Glance.ini...) can
           # end up in the download.
           $version = (Select-String -Path windows/src/Version.h -Pattern 'GLANCE_VERSION_TEXT "(.+)"').Matches[0].Groups[1].Value
+          # The updater compares the running version with release tags: a tag's build must be that version.
+          if ("${{ github.ref_type }}" -eq "tag" -and "${{ github.ref_name }}" -ne "v$version") {
+              throw "Tag ${{ github.ref_name }} doesn't match Version.h ($version)"
+          }
+          $zip = "Glance-win-v$version.zip"
+          "ZIP=$zip" >> $env:GITHUB_ENV
           $out = 'package/Glance'
           New-Item -ItemType Directory $out | Out-Null
           $built = 'windows/build/Release'
@@ -85,13 +93,30 @@ jobs:
                         'libmpv-2.dll', 'pdfium-LICENSE.txt', 'pdfium.dll', 'pdfium-licenses') | Sort-Object
           $actual = Get-ChildItem $out | ForEach-Object Name | Sort-Object
           if (Compare-Object $expected $actual) { throw "Unexpected files in the download: $($actual -join ', ')" }
-          Compress-Archive -Path $out -DestinationPath Glance-windows.zip
-          "Glance ${version}: $((Get-ChildItem $out -Recurse -File).Count) files, $([int]((Get-Item Glance-windows.zip).Length / 1MB)) MB"
+          Compress-Archive -Path $out -DestinationPath $zip
+          "Glance ${version}: $((Get-ChildItem $out -Recurse -File).Count) files, $([int]((Get-Item $zip).Length / 1MB)) MB"
+
+      - name: Attach to the release (tags only)
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A draft until it's checked and published by hand: the updater never offers drafts.
+          # GitHub adds each file's SHA-256 digest, which the updater checks before installing.
+          $tag = "${{ github.ref_name }}"
+          gh release view $tag --repo ${{ github.repository }} *> $null
+          if ($LASTEXITCODE -ne 0) {
+              gh release create $tag --repo ${{ github.repository }} --draft --title "Glance $($tag.Substring(1))" --notes "Release notes to follow."
+              if ($LASTEXITCODE -ne 0) { Start-Sleep 10 }  # the Mac build made it first
+          }
+          gh release upload $tag $env:ZIP --repo ${{ github.repository }} --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Couldn't attach $env:ZIP to $tag" }
 
       - uses: actions/upload-artifact@v4
         with:
           name: Glance-windows-zip
-          path: Glance-windows.zip
+          path: Glance-win-*.zip
           compression-level: 0
           retention-days: 7
 

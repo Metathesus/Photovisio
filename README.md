@@ -18,7 +18,7 @@ Microsoft's free image extensions from the Microsoft Store if they aren't alread
 
 Get the latest version from [Releases](https://github.com/wards999/Glance/releases/latest).
 
-**Mac** (macOS 13 Ventura or later, Apple Silicon): download **Glance.dmg**, open it and drag
+**Mac** (macOS 13 Ventura or later, Apple Silicon): download **Glance-mac-v….dmg**, open it and drag
 Glance to Applications. The app isn't signed with an Apple developer certificate, so the first
 time, right-click Glance in Applications, choose **Open**, then **Open** again. If macOS says the
 app is damaged, run `xattr -dr com.apple.quarantine /Applications/Glance.app` once in Terminal.
@@ -27,7 +27,7 @@ PDFs and videos from Finder, choose Glance ▸ **Make Glance the Default App…*
 JPEG, PDF, MP4, MOV and MKV it should open; macOS then asks you to confirm each one in turn, and
 you can stop part-way. Other types, or changing one back: Get Info ▸ Open with ▸ Change All.
 
-**Windows** (Windows 10 or 11, 64-bit): download **Glance-windows.zip** and unzip it anywhere;
+**Windows** (Windows 10 or 11, 64-bit): download **Glance-win-v….zip** and unzip it anywhere;
 there's nothing to install. Run `Glance.exe`. The app isn't code-signed, so the first time
 Windows may say it protected your PC: click **More info**, then **Run anyway**. Beside
 `Glance.exe`, `pdfium.dll` reads PDFs and `libmpv-2.dll` (about 120 MB) plays videos. Each is
@@ -40,6 +40,14 @@ prompt), so it's offered in Open with and Default apps, then opens Default apps 
 where you pick Glance for each kind of file (Windows doesn't let apps make themselves the default). Those files then
 show Glance's icons in Explorer: the Glance lens tinted green for pictures, red for PDFs and violet
 for videos (on thumbnails, as the corner badge).
+
+**Updating.** Glance never looks for updates by itself. When you want to, choose Glance ▸ **Check
+for Updates…** (Mac) or Settings ▸ Updates ▸ **Check for updates** (Windows; or run
+`Glance update` at a command prompt, which only checks). That asks GitHub once and says whether a
+newer version is out. Only if you then press **Update now** is it downloaded, checked against the
+SHA-256 GitHub publishes for it (a mismatch is deleted and nothing installed), put in place of
+this Glance and reopened. See [docs/decisions/0001-updates-on-request.md](docs/decisions/0001-updates-on-request.md).
+This works from version 0.6.31 on: earlier versions have to be updated by hand once.
 
 ## Reading PDFs
 

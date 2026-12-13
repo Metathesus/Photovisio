@@ -17,5 +17,7 @@ let package = Package(
                 .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"]),
             ]
         ),
+        // The update picker (UpdateCheck), with sample GitHub answers: swift test.
+        .testTarget(name: "GlanceTests", dependencies: ["Glance"], path: "Tests/GlanceTests"),
     ]
 )

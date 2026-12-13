@@ -1,5 +1,7 @@
 #include "SettingsDialog.h"
 
+#include "Updater.h"
+#include "Version.h"
 #include "Video.h"
 
 #include <commctrl.h>
@@ -8,6 +10,8 @@
 #include <algorithm>
 #include <initializer_list>
 #include <iterator>
+#include <memory>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -51,12 +55,32 @@ enum Id {
     IdVideoLoopShort,
     IdSubtitleMode,
     IdSubtitleLanguage,
+    IdUpdateStatus,
+    IdCheckUpdates,
+    IdUpdateNow,
     IdClose,
 };
 
+// From the update threads to the window (the payload is new'd there and deleted here).
+constexpr UINT kCheckDone = WM_APP + 1;     // lParam: UpdateCheck::Result*
+constexpr UINT kUpdateStep = WM_APP + 2;    // lParam: std::wstring* (what's happening)
+constexpr UINT kUpdateDone = WM_APP + 3;    // wParam: installed; lParam: std::wstring* (why not)
+
 HWND g_window = nullptr;
+HWND g_owner = nullptr;
 Settings* g_settings = nullptr;
 std::function<void()> g_changed;
+std::function<std::wstring()> g_currentFile;
+UpdateCheck::Result g_available;  // the release "Update now" installs
+bool g_updating = false;           // a check or an update is running
+
+/// Hands `payload` to the window, or drops it if the window has closed meanwhile.
+template <typename T>
+void post(HWND window, UINT message, WPARAM wParam, T* payload) {
+    if (!PostMessageW(window, message, wParam, reinterpret_cast<LPARAM>(payload))) delete payload;
+}
+
+void setStatus(const std::wstring& text) { SetDlgItemTextW(g_window, IdUpdateStatus, text.c_str()); }
 HFONT g_font = nullptr;
 UINT g_dpi = 96;
 
@@ -177,6 +201,17 @@ SIZE build() {
     right.combo(IdHoldToZoom, L"Hold to zoom:", {L"Off", L"PDFs only", L"PDFs and images"}, s.holdToZoom);
     right.combo(IdHoldZoom, L"Magnification:", {L"1.5x", L"2x", L"2.5x", L"3x", L"4x"}, indexOf(kHoldZoom, s.holdZoomPercent, 2));
     right.endGroup();
+    // Updates: only when asked (docs/decisions/0001-updates-on-request.md).
+    right.group(L"Updates", 3);
+    const std::wstring version(GLANCE_VERSION_TEXT, GLANCE_VERSION_TEXT + sizeof(GLANCE_VERSION_TEXT) - 1);
+    make(L"STATIC", (L"This is Glance v" + version + L". It looks for a newer one only when you ask.").c_str(), 0,
+         right.labelX(), right.y + 2, right.width - 24, 36, IdUpdateStatus);
+    right.y += 44;
+    make(L"BUTTON", L"Check for updates", BS_PUSHBUTTON | WS_TABSTOP, right.labelX(), right.y, 150, 26, IdCheckUpdates);
+    HWND now = make(L"BUTTON", L"Update now", BS_PUSHBUTTON | WS_TABSTOP, right.labelX() + 160, right.y, 120, 26, IdUpdateNow);
+    EnableWindow(now, FALSE);
+    right.y += 31;
+    right.endGroup();
 
     const int bottom = std::max(left.y, right.y) + 4;
     make(L"BUTTON", L"Close", BS_DEFPUSHBUTTON | WS_TABSTOP, 944, bottom, 100, 28, IdClose);
@@ -205,7 +240,30 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         const int code = HIWORD(wParam);
         HWND control = reinterpret_cast<HWND>(lParam);
         if (id == IdClose || id == IDCANCEL) {
-            DestroyWindow(hwnd);
+            if (!g_updating) DestroyWindow(hwnd);  // a download or install finishes first
+            return 0;
+        }
+        if (id == IdCheckUpdates && HIWORD(wParam) == BN_CLICKED && !g_updating) {
+            // One request to GitHub; nothing is downloaded until "Update now".
+            g_updating = true;
+            EnableWindow(GetDlgItem(hwnd, IdCheckUpdates), FALSE);
+            EnableWindow(GetDlgItem(hwnd, IdUpdateNow), FALSE);
+            setStatus(L"Asking GitHub...");
+            std::thread([hwnd] { post(hwnd, kCheckDone, 0, new UpdateCheck::Result(Updater::check())); }).detach();
+            return 0;
+        }
+        if (id == IdUpdateNow && HIWORD(wParam) == BN_CLICKED && !g_updating &&
+            g_available.kind == UpdateCheck::Result::Available) {
+            g_updating = true;
+            EnableWindow(GetDlgItem(hwnd, IdCheckUpdates), FALSE);
+            EnableWindow(GetDlgItem(hwnd, IdUpdateNow), FALSE);
+            std::thread([hwnd, release = g_available] {
+                std::wstring error;
+                const bool ok = Updater::install(release, [hwnd](const std::wstring& step) {
+                    post(hwnd, kUpdateStep, 0, new std::wstring(step));
+                }, error);
+                post(hwnd, kUpdateDone, ok, new std::wstring(error));
+            }).detach();
             return 0;
         }
         const bool picked = code == CBN_SELCHANGE;
@@ -253,7 +311,40 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         if (g_changed) g_changed();
         return 0;
     }
+    case kCheckDone: {
+        std::unique_ptr<UpdateCheck::Result> result(reinterpret_cast<UpdateCheck::Result*>(lParam));
+        g_updating = false;
+        g_available = *result;
+        setStatus(Updater::describe(*result));
+        EnableWindow(GetDlgItem(hwnd, IdCheckUpdates), TRUE);
+        EnableWindow(GetDlgItem(hwnd, IdUpdateNow), result->kind == UpdateCheck::Result::Available);
+        return 0;
+    }
+    case kUpdateStep: {
+        std::unique_ptr<std::wstring> step(reinterpret_cast<std::wstring*>(lParam));
+        setStatus(*step);
+        return 0;
+    }
+    case kUpdateDone: {
+        std::unique_ptr<std::wstring> error(reinterpret_cast<std::wstring*>(lParam));
+        g_updating = false;
+        if (wParam) {
+            // The new Glance waits for this one to close, then opens what was on screen.
+            setStatus(L"Starting " + std::wstring(g_available.tag.begin(), g_available.tag.end()) + L"...");
+            if (Updater::restart(g_currentFile ? g_currentFile() : std::wstring())) {
+                PostMessageW(g_owner, WM_CLOSE, 0, 0);
+            } else {
+                setStatus(L"Installed. Start Glance again to use the new version.");
+            }
+            return 0;
+        }
+        setStatus(*error);
+        EnableWindow(GetDlgItem(hwnd, IdCheckUpdates), TRUE);
+        EnableWindow(GetDlgItem(hwnd, IdUpdateNow), g_available.kind == UpdateCheck::Result::Available);
+        return 0;
+    }
     case WM_CLOSE:
+        if (g_updating) return 0;  // let a download or install finish first
         DestroyWindow(hwnd);
         return 0;
     case WM_DESTROY:
@@ -267,13 +358,18 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
 
 }  // namespace
 
-void SettingsDialog::show(HWND owner, Settings* settings, std::function<void()> onChange) {
+void SettingsDialog::show(HWND owner, Settings* settings, std::function<void()> onChange,
+                          std::function<std::wstring()> currentFile) {
     if (g_window) {
         SetForegroundWindow(g_window);
         return;
     }
     g_settings = settings;
     g_changed = std::move(onChange);
+    g_currentFile = std::move(currentFile);
+    g_owner = owner;
+    g_available = UpdateCheck::Result{};
+    g_updating = false;
     g_dpi = GetDpiForWindow(owner);
 
     static bool registered = false;
