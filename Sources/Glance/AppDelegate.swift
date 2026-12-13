@@ -48,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Only when chosen: one request to GitHub, then Update Now if there's a newer Glance.
-    @objc func checkForUpdates(_ sender: Any?) {
+    @MainActor @objc func checkForUpdates(_ sender: Any?) {
         Updater.check()
     }
 
