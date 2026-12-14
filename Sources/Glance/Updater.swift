@@ -190,7 +190,14 @@ enum Updater {
     /// At start: what an earlier update left behind.
     nonisolated static func cleanUp() {
         Task.detached {
-            try? FileManager.default.removeItem(at: await updatesFolder)
+            let fm = FileManager.default
+            try? fm.removeItem(at: await updatesFolder)
+            // An old copy the swap couldn't delete: .Glance-old-<pid>.app beside this Glance.
+            let folder = Bundle.main.bundleURL.deletingLastPathComponent()
+            let names = (try? fm.contentsOfDirectory(atPath: folder.path)) ?? []
+            for name in names where name.hasPrefix(".Glance-old-") && name.hasSuffix(".app") {
+                try? fm.removeItem(at: folder.appendingPathComponent(name))
+            }
         }
     }
 
