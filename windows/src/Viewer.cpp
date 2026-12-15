@@ -2590,11 +2590,11 @@ bool Viewer::videoKey(WPARAM key, bool control, bool shift) {
     // Arrows move through the video; Page Up/Down, Backspace and the wheel still change file.
     // Shift steps one frame at a time (held, it keeps stepping); Ctrl+Shift jumps 30 seconds.
     case VK_LEFT:
-        if (shift && !control) video_->frameStep(false);
+        if (shift && !control) video_->frameStep(false, keyRepeating_);
         else video_->seekBy(shift ? -30 : control ? -1 : -5);
         break;
     case VK_RIGHT:
-        if (shift && !control) video_->frameStep(true);
+        if (shift && !control) video_->frameStep(true, keyRepeating_);
         else video_->seekBy(shift ? 30 : control ? 1 : 5);
         break;
     case VK_UP: video_->changeVolume(5); break;
@@ -2605,8 +2605,8 @@ bool Viewer::videoKey(WPARAM key, bool control, bool shift) {
         if (control) return false;  // Ctrl+V is still Paste
         video_->toggleSubtitles();
         break;
-    case VK_OEM_COMMA: video_->frameStep(false); break;   // ,
-    case VK_OEM_PERIOD: video_->frameStep(true); break;   // .
+    case VK_OEM_COMMA: video_->frameStep(false, keyRepeating_); break;   // ,
+    case VK_OEM_PERIOD: video_->frameStep(true, keyRepeating_); break;   // .
     default: return false;
     }
     syncVideoControls();

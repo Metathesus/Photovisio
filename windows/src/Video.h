@@ -82,7 +82,7 @@ public:
     bool paused() const;
     bool playing() const { return open_ && !paused() && !ended_; }
     void seekBy(double seconds);
-    void frameStep(bool forward);
+    void frameStep(bool forward, bool repeating = false);  // repeating: a held key
     void changeVolume(int delta);
     void toggleMute();
 
@@ -177,6 +177,8 @@ private:
     HWND label_ = nullptr;
     std::atomic<bool> wakePending_{false};
     bool open_ = false;
+    double stepFrom_ = -2;          // where the last frame step started (-2: none yet)
+    unsigned long long stepAt_ = 0; // and when
     bool ended_ = false;
     bool firstFrame_ = false;  // for the trace log
     std::wstring path_;

@@ -494,8 +494,19 @@ void VideoPlayer::seekBy(double seconds) {
     drawControls();
 }
 
-void VideoPlayer::frameStep(bool forward) {
+void VideoPlayer::frameStep(bool forward, bool repeating) {
     if (!open_) return;
+    // mpv takes every step at once and queues it, so a held key that repeats faster than frames
+    // can be decoded (stepping back is slow) piled them up: it ran on after you let go. A repeat
+    // now waits until the last step is on screen; half a second at most, as at either end of the
+    // video a step changes nothing.
+    if (repeating && stepAt_ != 0) {
+        const double now = property("time-pos", -2);
+        const bool shown = paused() && now >= -1 && now != stepFrom_;
+        if (!shown && GetTickCount64() - stepAt_ < 500) return;
+    }
+    stepFrom_ = property("time-pos", -2);
+    stepAt_ = GetTickCount64();
     command({forward ? "frame-step" : "frame-back-step"});
     drawControls();
 }
