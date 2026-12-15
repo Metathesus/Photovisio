@@ -1684,8 +1684,8 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         case 0x20: video.togglePause()
         // Arrows move through the video; Page Up/Down and the wheel still change file.
         // Shift steps one frame at a time (held, it keeps stepping); ⌥ jumps 30 seconds.
-        case NSLeftArrowFunctionKey: if shift { video.frameStep(forward: false) } else { video.seek(by: -5) }
-        case NSRightArrowFunctionKey: if shift { video.frameStep(forward: true) } else { video.seek(by: 5) }
+        case NSLeftArrowFunctionKey: if shift { video.frameStep(forward: false, repeating: keyRepeating) } else { video.seek(by: -5) }
+        case NSRightArrowFunctionKey: if shift { video.frameStep(forward: true, repeating: keyRepeating) } else { video.seek(by: 5) }
         case NSUpArrowFunctionKey: video.changeVolume(by: 5)
         case NSDownArrowFunctionKey: video.changeVolume(by: -5)
         default:
@@ -1694,8 +1694,8 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             case "j": video.cycleSubtitles(forward: true)  // as in mpv
             case "J": video.cycleSubtitles(forward: false)
             case "v", "V": video.toggleSubtitles()
-            case ",": video.frameStep(forward: false)
-            case ".": video.frameStep(forward: true)
+            case ",": video.frameStep(forward: false, repeating: keyRepeating)
+            case ".": video.frameStep(forward: true, repeating: keyRepeating)
             default: return false
             }
         }

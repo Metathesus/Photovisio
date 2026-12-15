@@ -301,8 +301,23 @@ final class VideoView: NSView {
         updateControls()
     }
 
-    func frameStep(forward: Bool) {
+    private var stepFrom: Double?            // where the last frame step started
+    private var stepAt: TimeInterval = 0     // and when (0: none yet)
+
+    /// repeating: a held key. mpv takes every step at once and queues it, so repeats faster than
+    /// frames can be decoded (stepping back is slow) piled up and ran on after you let go. A repeat
+    /// now waits until the last step is on screen; half a second at most, as at either end of the
+    /// video a step changes nothing.
+    func frameStep(forward: Bool, repeating: Bool = false) {
         guard isOpen else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        if repeating && stepAt != 0 {
+            let position = mpv.double(handle, "time-pos")
+            let shown = isPaused && position != nil && position != stepFrom
+            if !shown && now - stepAt < 0.5 { return }
+        }
+        stepFrom = mpv.double(handle, "time-pos")
+        stepAt = now
         mpv.run(handle, [forward ? "frame-step" : "frame-back-step"])
         updateControls()
     }
