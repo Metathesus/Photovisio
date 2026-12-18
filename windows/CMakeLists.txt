@@ -27,9 +27,9 @@ target_link_libraries(make-test-images PRIVATE windowscodecs ole32 oleaut32 uuid
 add_executable(glance-tests tests/editing_test.cpp tests/update_test.cpp src/Editing.cpp src/UpdateCheck.cpp)
 target_link_libraries(glance-tests PRIVATE windowscodecs ole32 oleaut32 uuid)
 
-# Explorer thumbnails for PDFs (first page, via the same pdfium.dll). Registered per user with
-# regsvr32; see thumbnails/GlanceThumbnails.cpp.
-add_library(GlanceThumbnails SHARED thumbnails/GlanceThumbnails.cpp thumbnails/GlanceThumbnails.def)
+# Explorer thumbnails for PDFs (first page, via the same pdfium.dll) and videos (a frame, via the
+# same libmpv-2.dll). Registered with regsvr32; see thumbnails/GlanceThumbnails.cpp.
+add_library(GlanceThumbnails SHARED thumbnails/GlanceThumbnails.cpp thumbnails/VideoThumbnail.cpp thumbnails/GlanceThumbnails.def)
 target_link_libraries(GlanceThumbnails PRIVATE shlwapi shell32 ole32 gdi32 advapi32 user32 uuid)
 
 foreach(target Glance glance-bench make-test-images glance-tests GlanceThumbnails)

@@ -192,9 +192,13 @@ ComPtr<ID3D11Device> createDevice() {
 }
 
 
-// MARK: - PDF thumbnails in Explorer (GlanceThumbnails.dll, beside Glance.exe)
+// MARK: - PDF and video thumbnails in Explorer (GlanceThumbnails.dll, beside Glance.exe)
 
-constexpr wchar_t kThumbnailHandlerKey[] = L"Software\\Classes\\.pdf\\ShellEx\\{e357fccd-a995-4576-b01f-234630154e96}";
+// Checked for PDFs and MP4s: an older GlanceThumbnails.dll registered PDFs only, so it reads as off
+// until it's turned on again, which adds the videos.
+constexpr const wchar_t* kThumbnailHandlerKeys[] = {
+    L"Software\\Classes\\.pdf\\ShellEx\\{e357fccd-a995-4576-b01f-234630154e96}",
+    L"Software\\Classes\\.mp4\\ShellEx\\{e357fccd-a995-4576-b01f-234630154e96}"};
 constexpr wchar_t kThumbnailServerKey[] =
     L"Software\\Classes\\CLSID\\{B6E3C3A1-5F0D-4E8B-9C2A-7D41E6F0A9B3}\\InprocServer32";
 constexpr wchar_t kThumbnailClsid[] = L"{B6E3C3A1-5F0D-4E8B-9C2A-7D41E6F0A9B3}";
@@ -213,9 +217,12 @@ bool thumbnailDllPresent() {
 bool thumbnailsRegistered() {
     wchar_t value[MAX_PATH * 4] = L"";
     DWORD size = sizeof(value);
-    if (RegGetValueW(HKEY_LOCAL_MACHINE, kThumbnailHandlerKey, nullptr, RRF_RT_REG_SZ, nullptr, value, &size) != ERROR_SUCCESS ||
-        _wcsicmp(value, kThumbnailClsid) != 0) {
-        return false;
+    for (const wchar_t* key : kThumbnailHandlerKeys) {
+        size = sizeof(value);
+        if (RegGetValueW(HKEY_LOCAL_MACHINE, key, nullptr, RRF_RT_REG_SZ, nullptr, value, &size) != ERROR_SUCCESS ||
+            _wcsicmp(value, kThumbnailClsid) != 0) {
+            return false;
+        }
     }
     size = sizeof(value);
     if (RegGetValueW(HKEY_LOCAL_MACHINE, kThumbnailServerKey, nullptr, RRF_RT_REG_SZ, nullptr, value, &size) != ERROR_SUCCESS) {
@@ -1126,8 +1133,8 @@ void Viewer::showContextMenu(int x, int y) {
     if (kind != Kind::Video) add(menu, CmdInfo, L"Show picture info (EXIF)\tF2", true, settings_.showInfo);
     add(menu, CmdFilename, L"Show filename\tCtrl+F2", true, settings_.showFilename);
     add(menu, CmdControls, L"Show controls\tCtrl+N", true, settings_.showControls);
-    if (kind == Kind::Pdf && thumbnailDllPresent()) {
-        add(menu, CmdPdfThumbnails, L"Show PDF covers in Explorer", true, thumbnailsRegistered());
+    if ((kind == Kind::Pdf || kind == Kind::Video) && thumbnailDllPresent()) {
+        add(menu, CmdPdfThumbnails, L"Show PDF and video thumbnails in Explorer", true, thumbnailsRegistered());
     }
     add(menu, CmdFullScreen, L"Full screen\tF11", true, fullScreen_);
     separator(menu);
@@ -1200,14 +1207,15 @@ void Viewer::command(int id) {
         const bool on = !thumbnailsRegistered();
         if (!runRegsvr32(hwnd_, !on)) {
             if (GetLastError() != ERROR_CANCELLED) {
-                MessageBoxW(hwnd_, L"Windows didn't accept the change to PDF thumbnails.", L"Glance", MB_OK | MB_ICONWARNING);
+                MessageBoxW(hwnd_, L"Windows didn't accept the change to thumbnails.", L"Glance", MB_OK | MB_ICONWARNING);
             }
             break;
         }
         MessageBoxW(hwnd_,
-                    on ? L"Explorer will now show the first page of each PDF as its thumbnail (in views with "
-                         L"medium or larger icons). Press F5 in a folder that's already open."
-                       : L"Explorer will no longer show PDF covers.",
+                    on ? L"Explorer will now show the first page of each PDF, and a frame of each video Glance "
+                         L"plays, as its thumbnail (in views with medium or larger icons). Press F5 in a folder "
+                         L"that's already open."
+                       : L"Explorer will no longer use Glance's thumbnails; videos are back to Windows' own.",
                     L"Glance", MB_OK | MB_ICONINFORMATION);
         break;
     }

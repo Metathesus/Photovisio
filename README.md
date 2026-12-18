@@ -109,12 +109,15 @@ Settings.
 - Password-protected PDFs ask for their password. It's kept in memory only, until Glance closes.
 - Glance never changes a PDF. Save As exports the page or spread on screen as an image.
 
-**PDF covers in Explorer (Windows).** Windows doesn't show PDF pages as thumbnails on its own.
-`GlanceThumbnails.dll` adds that: Explorer shows each PDF's first page, whichever app opens PDFs.
-Keep it next to `Glance.exe` and turn it on with right-click ▸ PDF pages ▸ **Show PDF covers in
-Explorer** (choose it again to turn it off). Windows asks for administrator permission, because
+**PDF and video thumbnails in Explorer (Windows).** Windows doesn't show PDF pages as thumbnails
+on its own, and shows none for videos it can't read itself (unusual codecs, or a file put together
+in a way Windows rejects), even when Glance plays them. `GlanceThumbnails.dll` adds both: Explorer
+shows each PDF's first page, and for every video type Glance plays, a frame a tenth of the way in,
+decoded by the same mpv, whichever apps open them. Keep it next to `Glance.exe` and turn it on with
+right-click on a PDF or video ▸ **Show PDF and video thumbnails in Explorer** (choose it again to
+turn it off; videos go back to Windows' own thumbnails). Windows asks for administrator permission, because
 Explorer only uses thumbnail handlers registered for all users. It runs in Windows' isolated
-thumbnail process, so a damaged PDF can't affect Explorer. Updating it later is just replacing the
+thumbnail process, so a damaged file can't affect Explorer. Updating it later is just replacing the
 file; turn it on again only if you move the folder. The same from a PowerShell window, if you
 prefer (`'/u', ` before the path removes it):
 
@@ -310,8 +313,9 @@ heaviest pages about 3× faster than Windows' built-in PDF engine, and re-render
 (zoom, hold to zoom) in well under 0.1 s.
 
 `windows/thumbnails/` builds `GlanceThumbnails.dll`, an Explorer thumbnail handler
-(IThumbnailProvider) that renders a PDF's first page with PDFium: typically about 30 ms per file
-the first time, then Explorer's cache.
+(IThumbnailProvider) that renders a PDF's first page with PDFium, typically about 30 ms per file,
+and a video's frame with libmpv, typically 0.1 to 0.7 s (4K HEVC and AV1 the slowest). Each file is
+done once; then Explorer's cache.
 
 Settings are in a Settings dialog (right-click ▸ Settings…) and saved to
 `Glance.ini` beside `Glance.exe`, so copying the folder takes your settings along; adjustments
@@ -420,7 +424,7 @@ windows/src/
   AdjustmentsDialog.cpp, PasswordDialog.cpp, ParameterStore.cpp
   Video.cpp                        video playback through libmpv: controls, timeline pictures
   FileTypes.cpp                    file types and their icons, for Explorer and Default apps
-windows/thumbnails/                GlanceThumbnails.dll: PDF covers in Explorer
+windows/thumbnails/                GlanceThumbnails.dll: PDF and video thumbnails in Explorer
 ```
 
 ## Licence

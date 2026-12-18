@@ -1,4 +1,6 @@
 // Explorer thumbnails for PDFs: the first page, drawn by PDFium (the pdfium.dll beside this DLL).
+// And for videos: a frame, decoded by mpv (VideoThumbnail.cpp), for every type Glance plays, so
+// videos Windows can't read get one too.
 //
 // Install from an administrator prompt:  regsvr32 GlanceThumbnails.dll
 // Remove (also as administrator):        regsvr32 /u GlanceThumbnails.dll
@@ -17,6 +19,8 @@
 #include <olectl.h>  // SELFREG_E_CLASS
 #include <thumbcache.h>
 
+#include "VideoThumbnail.h"
+
 #include <algorithm>
 #include <atomic>
 #include <cstring>
@@ -30,8 +34,14 @@ namespace {
 // {B6E3C3A1-5F0D-4E8B-9C2A-7D41E6F0A9B3}
 constexpr CLSID kClsid = {0xb6e3c3a1, 0x5f0d, 0x4e8b, {0x9c, 0x2a, 0x7d, 0x41, 0xe6, 0xf0, 0xa9, 0xb3}};
 constexpr wchar_t kClsidString[] = L"{B6E3C3A1-5F0D-4E8B-9C2A-7D41E6F0A9B3}";
+// The file types handled: PDFs, and the videos Glance plays (as Video::extensions() lists them).
+constexpr const wchar_t* kTypes[] = {L"pdf", L"mp4", L"m4v", L"mov", L"mkv", L"webm", L"avi", L"wmv", L"flv",
+                                     L"mpg", L"mpeg", L"m2ts", L"mts", L"ts", L"3gp", L"ogv", L"vob", L"asf",
+                                     L"f4v", L"rm", L"rmvb", L"divx"};
 // The ShellEx key Explorer looks under for a file type's thumbnail handler (IThumbnailProvider).
-constexpr wchar_t kThumbnailHandlerKey[] = L"Software\\Classes\\.pdf\\ShellEx\\{e357fccd-a995-4576-b01f-234630154e96}";
+std::wstring handlerKey(const wchar_t* type) {
+    return std::wstring(L"Software\\Classes\\.") + type + L"\\ShellEx\\{e357fccd-a995-4576-b01f-234630154e96}";
+}
 constexpr wchar_t kClsidKey[] = L"Software\\Classes\\CLSID\\{B6E3C3A1-5F0D-4E8B-9C2A-7D41E6F0A9B3}";
 
 HMODULE g_module = nullptr;
@@ -204,6 +214,11 @@ public:
     IFACEMETHODIMP GetThumbnail(UINT side, HBITMAP* result, WTS_ALPHATYPE* alpha) override {
         if (!stream_ || !result || !alpha) return E_INVALIDARG;
         *result = nullptr;
+        if (!isPdf()) {
+            const HRESULT hr = videoThumbnail(g_module, stream_, side, result);
+            if (SUCCEEDED(hr)) *alpha = WTSAT_RGB;
+            return hr;
+        }
         STATSTG stat{};
         if (FAILED(stream_->Stat(&stat, STATFLAG_NONAME)) || stat.cbSize.QuadPart > 0xFFFFFFFFull) return E_FAIL;
 
@@ -218,6 +233,18 @@ public:
     }
 
 private:
+    /// The name isn't given, only the contents: a PDF says so in its first kilobyte.
+    bool isPdf() {
+        char head[1024];
+        ULONG read = 0;
+        LARGE_INTEGER start{};
+        if (FAILED(stream_->Seek(start, STREAM_SEEK_SET, nullptr)) || FAILED(stream_->Read(head, sizeof(head), &read))) return false;
+        for (ULONG i = 0; i + 4 <= read; ++i) {
+            if (std::memcmp(head + i, "%PDF", 4) == 0) return true;
+        }
+        return false;
+    }
+
     ~ThumbnailProvider() {
         if (stream_) stream_->Release();
         --g_references;
@@ -298,15 +325,17 @@ std::wstring readString(HKEY root, const wchar_t* key, const wchar_t* name) {
 }
 
 void removeFrom(HKEY root) {
-    // Only touch the PDF handler entry if it's still ours; then put back the one it replaced.
-    if (_wcsicmp(readString(root, kThumbnailHandlerKey, nullptr).c_str(), kClsidString) == 0) {
-        const std::wstring previous = readString(root, kThumbnailHandlerKey, kPreviousValue);
+    // Only touch a type's handler entry if it's still ours; then put back the one it replaced.
+    for (const wchar_t* type : kTypes) {
+        const std::wstring key = handlerKey(type);
+        if (_wcsicmp(readString(root, key.c_str(), nullptr).c_str(), kClsidString) != 0) continue;
+        const std::wstring previous = readString(root, key.c_str(), kPreviousValue);
         if (previous.empty()) {
-            RegDeleteKeyW(root, kThumbnailHandlerKey);
+            RegDeleteKeyW(root, key.c_str());
         } else {
-            RegSetKeyValueW(root, kThumbnailHandlerKey, nullptr, REG_SZ, previous.c_str(),
+            RegSetKeyValueW(root, key.c_str(), nullptr, REG_SZ, previous.c_str(),
                             static_cast<DWORD>((previous.size() + 1) * sizeof(wchar_t)));
-            RegDeleteKeyValueW(root, kThumbnailHandlerKey, kPreviousValue);
+            RegDeleteKeyValueW(root, key.c_str(), kPreviousValue);
         }
     }
     RegDeleteTreeW(root, kClsidKey);
@@ -326,19 +355,23 @@ STDAPI DllRegisterServer() {
     const HKEY root = allUsers ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
     // A per-user entry would hide the machine-wide one, so installing for everyone replaces it.
     if (allUsers) removeFrom(HKEY_CURRENT_USER);
-    // Remember the handler we replace (not ourselves, when registering again), for removal.
-    const std::wstring previous = readString(root, kThumbnailHandlerKey, nullptr);
-    if (!previous.empty() && _wcsicmp(previous.c_str(), kClsidString) != 0 &&
-        setString(root, kThumbnailHandlerKey, kPreviousValue, previous)) {
-        return SELFREG_E_CLASS;
-    }
     const DWORD kOne = 1;
-    if (setString(root, kClsidKey, nullptr, L"Glance PDF thumbnails") ||
+    if (setString(root, kClsidKey, nullptr, L"Glance thumbnails") ||
         setString(root, server.c_str(), nullptr, dll) ||
         setString(root, server.c_str(), L"ThreadingModel", L"Apartment") ||
-        (!allUsers && RegSetKeyValueW(root, kClsidKey, L"DisableProcessIsolation", REG_DWORD, &kOne, sizeof(kOne))) ||
-        setString(root, kThumbnailHandlerKey, nullptr, kClsidString)) {
+        (!allUsers && RegSetKeyValueW(root, kClsidKey, L"DisableProcessIsolation", REG_DWORD, &kOne, sizeof(kOne)))) {
         return SELFREG_E_CLASS;
+    }
+    for (const wchar_t* type : kTypes) {
+        // Remember the handler we replace (not ourselves, when registering again), for removal.
+        // Windows' own video handler sits in the system-wide classes, so it's found from there too.
+        const std::wstring key = handlerKey(type);
+        std::wstring previous = readString(root, key.c_str(), nullptr);
+        if (_wcsicmp(previous.c_str(), kClsidString) == 0) previous = readString(root, key.c_str(), kPreviousValue);
+        if ((!previous.empty() && setString(root, key.c_str(), kPreviousValue, previous)) ||
+            setString(root, key.c_str(), nullptr, kClsidString)) {
+            return SELFREG_E_CLASS;
+        }
     }
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);  // Explorer picks it up now
     return S_OK;

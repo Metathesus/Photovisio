@@ -10,8 +10,9 @@ don't want PDFs or videos.
 To make Glance the default app, right-click > Make Glance the default app... and choose Glance for
 each kind of file in Default apps. Its files then show Glance's icons in Explorer.
 
-GlanceThumbnails.dll shows the first page of each PDF as its thumbnail in Explorer. Turn it on
-with right-click > Show PDF covers in Explorer (Windows asks for administrator permission once).
+GlanceThumbnails.dll shows the first page of each PDF, and a frame of each video, as its thumbnail
+in Explorer, including videos Windows itself can't read. Turn it on with right-click on a PDF or
+video > Show PDF and video thumbnails in Explorer (Windows asks for administrator permission once).
 
 To update, open Settings > Updates and press Check for updates (Glance never looks by itself),
 then Update now. Or run "Glance update" at a command prompt to check.
