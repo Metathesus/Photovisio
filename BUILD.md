@@ -1,5 +1,17 @@
 # Compilation Windows x64 · Windows x64 build
 
+Pour reproduire la [préversion 0.3.2 pv1](https://github.com/Metathesus/Photovisio/releases/tag/v0.3.2),
+compilez le [code de l’application](https://github.com/Metathesus/Photovisio/tree/90ddbfbd4539a9146ed0b884c7643f47f1c1748c)
+avec CMake comme ci-dessous. Le moteur vidéo pv1 se compile séparément selon le README
+de [l’archive des dépendances](https://github.com/Metathesus/Photovisio/releases/download/v0.3.2/Photovisio-0.3.2-dependencies-source.zip).
+Placez `work/libmpv-2.dll` à côté de l’exécutable avec `VIDEO-NOTICES.md` et `licences/`.
+Le script `portable.ps1` utilise l’ancienne DLL de Glance pour les tests locaux.
+
+To rebuild [0.3.2 pv1](https://github.com/Metathesus/Photovisio/releases/tag/v0.3.2),
+use CMake below on the tagged application source. Follow the dependency archive’s README
+to build the video engine separately. Copy `work/libmpv-2.dll`, `VIDEO-NOTICES.md`
+and `licences/` beside the executable. The local `portable.ps1` workflow uses the older Glance DLL.
+
 Visual Studio 2022 ou plus récent avec **Développement Desktop en C++**, SDK Windows,
 CMake et PowerShell. Utilisez un terminal développeur depuis la racine du dépôt.
 Les commandes CMake ci-dessous ne téléchargent aucune DLL.

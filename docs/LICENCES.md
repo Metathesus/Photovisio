@@ -1,14 +1,19 @@
 # Photovisio 0.3.2 · Vérification du 21 décembre 2026
 
-**Périmètre retenu pour le dépôt privé** — sources, ressources graphiques, documentation,
-scripts et tests. La CI compile sans téléchargement de moteur vidéo et ne publie aucun
-artefact. Les paquets Windows locaux, y compris les versions précédentes, restent hors
-du dépôt. Cette revue technique documente les pièces disponibles et les points ouverts.
+## Préversion Windows 0.3.2 pv1
 
-**English summary.** This repository contains the modified GPLv3 sources, artwork,
-build scripts and original ISC headers. No runtime DLL or application ZIP is distributed
-here. The optional local mpv package has a known origin but its complete corresponding
-source and all dependency notices have not been verified. This is a technical review.
+La [préversion](https://github.com/Metathesus/Photovisio/releases/tag/v0.3.2) accompagne
+le [code de Photovisio](https://github.com/Metathesus/Photovisio/releases/download/v0.3.2/Photovisio-0.3.2-90ddbfbd4539-source.zip)
+d’une [archive des sources du moteur vidéo](https://github.com/Metathesus/Photovisio/releases/download/v0.3.2/Photovisio-0.3.2-dependencies-source.zip).
+Elle contient 19 archives, leurs empreintes, les licences et les scripts de compilation.
+Le ZIP Windows inclut les notices dans `VIDEO-NOTICES.md` et `licences/`.
+La DLL pv1 a pour SHA-256 `64ef5359a2dae27775caa7f5e590d9d00bf4ca04f966910307fd9797f93ee6a6`.
+Le contrôle des conditions du runtime statique MSVC de l’exécutable reste ouvert.
+
+**English summary.** The pv1 release provides the application and video engine sources
+separately. The binary package includes the video notices. The historical Glance
+library discussed below is used only by the local packaging script. The review of
+the executable’s statically linked MSVC runtime remains open.
 
 ## Périmètre et preuves
 
@@ -22,7 +27,7 @@ source and all dependency notices have not been verified. This is a technical re
 | Windows | Compilation locale avec [Visual Studio Community 2026](https://visualstudio.microsoft.com/license-terms/vs2026-ga-community/), SDK Windows et runtime MSVC statique en Release. Aucun installateur de SDK ou de compilateur fourni. Vérifier les conditions de redistribution du runtime lié et la [liste Microsoft](https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution) avant diffusion de l’exécutable. |
 | Tests | FFmpeg en ligne de commande sert à produire localement des médias synthétiques. Cet outil et les médias ne sont pas inclus dans le dépôt. |
 
-## Moteur vidéo optionnel
+## Historique de la DLL Glance utilisée par le script local
 
 Le script [portable.ps1](../windows/portable.ps1) vérifie la provenance et l’intégrité
 des fichiers. La comparaison directe avec le paquet de développement confirme que

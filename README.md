@@ -12,8 +12,12 @@ vos photos et vidéos sur le PC ou sur un partage réseau, puis revenez au même
 sans perdre votre sélection. L’interface suit le thème de Windows et propose le français
 et l’anglais.
 
-**0.3.2 · version de développement.** Ce dépôt fournit les sources. La diffusion du
-paquet vidéo reste en attente de la [vérification de ses dépendances](docs/LICENCES.md).
+**[Télécharger Photovisio 0.3.2 pour Windows x64](https://github.com/Metathesus/Photovisio/releases/download/v0.3.2/Photovisio-0.3.2-pv1-win64.zip)** · Préversion portable, 18,5 Mo
+
+Décompressez le ZIP dans un dossier accessible en écriture et lancez `Photovisio.exe`.
+Gardez `libmpv-2.dll` à côté de l’exécutable pour lire les vidéos. Le ZIP contient
+déjà tout le nécessaire. La [page de la version](https://github.com/Metathesus/Photovisio/releases/tag/v0.3.2)
+regroupe aussi les sources de Photovisio, celles du moteur vidéo et les empreintes SHA-256.
 
 ## Prise en main
 

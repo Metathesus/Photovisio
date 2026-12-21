@@ -11,8 +11,11 @@ Browse local folders and network shares, view photos and videos full screen, the
 return to the same selection. Photovisio follows the Windows colour scheme and
 supports both English and French.
 
-**0.3.2 · development build.** This repository provides source code. Distribution
-of the video package is pending [dependency review](docs/LICENCES.md).
+**[Download Photovisio 0.3.2 for Windows x64](https://github.com/Metathesus/Photovisio/releases/download/v0.3.2/Photovisio-0.3.2-pv1-win64.zip)** · Portable pre-release, 18.5 MB
+
+Extract the ZIP to a writable folder and run `Photovisio.exe`. Keep the included
+`libmpv-2.dll` next to it for video playback. The [release page](https://github.com/Metathesus/Photovisio/releases/tag/v0.3.2)
+also provides the application source, video engine source and SHA-256 checksums.
 
 | Action | Control |
 | --- | --- |

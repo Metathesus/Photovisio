@@ -1,10 +1,12 @@
 # Historique · Changelog
 
-## 0.3.2 · 2026-12-21 · Préparation / Development
+## [0.3.2 · 2026-12-21 · Préversion / Pre-release](https://github.com/Metathesus/Photovisio/releases/tag/v0.3.2)
 
 - Mentions bilingues dans les deux menus « À propos », crédits et notices ISC.
 - Compilation et tests Windows sur GitHub, export séparé du code source et empreintes SHA-256.
 - Bilingual notices in both About menus, credits, Windows CI and separate checksummed source archives.
+- Moteur vidéo pv1 compilé pour Windows x64 avec Direct3D 11. Sources et licences incluses dans une archive séparée.
+- Custom pv1 video engine for Windows x64 with Direct3D 11. Sources and licences available separately.
 
 ## 0.3.1
 
