@@ -19,7 +19,7 @@ source and all dependency notices have not been verified. This is a technical re
 | En-têtes mpv | Les trois fichiers de [l’API](../Sources/CMpv/include/mpv/) conservent leurs notices ISC de 2017 et 2018. Comparaison avec le paquet de développement sans différence de contenu hors fins de ligne. Notices reproduites dans [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md). |
 | Visuels | Origine et conditions dans [AUTHORS.md](../AUTHORS.md). PNG source et script de génération ICO inclus. Les anciens visuels Glance sont conservés dans les sources. |
 | PDFium et bibliothèques macOS | Les mentions d’origine sont conservées à titre historique. Photovisio Windows compile NoPdf.cpp. Aucune de ces bibliothèques n’est empaquetée dans son ZIP local. |
-| Windows | Compilation avec MSVC et SDK Windows, runtime MSVC statique. Aucun installateur de SDK ou de compilateur fourni. Vérifier les conditions de redistribution de la chaîne retenue avant diffusion de l’exécutable. |
+| Windows | Compilation locale avec [Visual Studio Community 2026](https://visualstudio.microsoft.com/license-terms/vs2026-ga-community/), SDK Windows et runtime MSVC statique en Release. Aucun installateur de SDK ou de compilateur fourni. Vérifier les conditions de redistribution du runtime lié et la [liste Microsoft](https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution) avant diffusion de l’exécutable. |
 | Tests | FFmpeg en ligne de commande sert à produire localement des médias synthétiques. Cet outil et les médias ne sont pas inclus dans le dépôt. |
 
 ## Moteur vidéo optionnel

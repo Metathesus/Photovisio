@@ -17,6 +17,14 @@ add_executable(Photovisio WIN32
     ${CORE_SOURCES} glance.rc)
 target_link_libraries(Photovisio PRIVATE uxtheme d2d1 d3d11 dxgi dxguid dwrite dwmapi comdlg32 comctl32 shell32 gdi32 bcrypt ${SYSTEM_LIBS})
 
+# Make the documents referenced by About available in plain CMake builds too.
+add_custom_target(photovisio-notices
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:Photovisio>"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/../LICENSE" "$<TARGET_FILE_DIR:Photovisio>/LICENSE.txt"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/../THIRD-PARTY-NOTICES.md" "$<TARGET_FILE_DIR:Photovisio>/THIRD-PARTY-NOTICES.md"
+    VERBATIM)
+add_dependencies(Photovisio photovisio-notices)
+
 # Console tools: decode timing, and test images for it.
 add_executable(glance-bench tools/bench.cpp ${CORE_SOURCES})
 target_link_libraries(glance-bench PRIVATE ${SYSTEM_LIBS})
