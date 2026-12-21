@@ -1,3 +1,45 @@
+# Photovisio for Windows · Third-party notices
+
+Photovisio is a Windows adaptation of [Glance 0.6.34](https://github.com/wards999/Glance/tree/v0.6.34).
+Glance © 2026 wards999, simon and contributors. Photovisio changes © 2026 Metathesus and
+contributors, 19–21 December 2026. The combined program is free software under the
+GNU General Public License version 3, without warranty. See LICENSE in the repository
+or LICENSE.txt in the local package. Source and build instructions are maintained at
+https://github.com/Metathesus/Photovisio.
+
+## Files in this tree
+
+The three mpv headers in Sources/CMpv/include/mpv/ retain the following ISC terms.
+The first copyright line applies to client.h, the second to render.h and render_gl.h.
+
+```text
+/* Copyright (C) 2017 the mpv developers
+ * Copyright (C) 2018 the mpv developers
+ *
+ * Permission to use, copy, modify, and/or distribute this software for any
+ * purpose with or without fee is hereby granted, provided that the above
+ * copyright notice and this permission notice appear in all copies.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+ * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+ * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+ * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+ * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+ */
+```
+
+## Scope of the original Glance notices below
+
+The original text describes Glance downloads. The Photovisio repository has no bundled
+video engine, PDFium binary or Mac libraries. The optional local Windows package uses
+the libmpv-2.dll identified below, including FFmpeg. The links below are provenance
+references, not a verified complete offer of corresponding source for that DLL.
+See docs/LICENCES.md in the repository for the audit and outstanding checks.
+
+---
+
 # Third-party software
 
 Glance itself is licensed under the GNU General Public License, version 3 (see `LICENSE`).

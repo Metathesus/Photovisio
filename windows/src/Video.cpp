@@ -1,4 +1,7 @@
+#include "Language.h"
+#include "Settings.h"
 #include "Video.h"
+#include "MediaBar.h"
 
 #include "Navigator.h"
 
@@ -267,9 +270,7 @@ bool VideoPlayer::start() {
     // mpv prepares its GPU shaders on first use; kept on disk, the next start skips that
     // (about 0.15 s off every first video).
     std::string shaderCache;
-    if (wchar_t local[MAX_PATH]; GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH)) {
-        const std::wstring folder = std::wstring(local) + L"\\Glance\\mpv-cache";
-        CreateDirectoryW((std::wstring(local) + L"\\Glance").c_str(), nullptr);
+    if (const auto folder = dataFile(L"mpv-cache"); !folder.empty()) {
         CreateDirectoryW(folder.c_str(), nullptr);
         shaderCache = utf8(folder);
     }
@@ -663,9 +664,7 @@ void VideoPlayer::setControlsVisible(bool visible) {
 
 bool VideoPlayer::overControls(POINT point) const {
     if (!controlsVisible_) return false;
-    RECT area = barRect_;
-    InflateRect(&area, 0, MulDiv(8, GetDpiForWindow(parent_), 96));
-    return PtInRect(&area, point) != FALSE;
+    return PtInRect(&barRect_, point) != FALSE;
 }
 
 double VideoPlayer::timeAt(int x) const {
@@ -692,7 +691,7 @@ void VideoPlayer::mouseMove(POINT point) {
         SetTimer(parent_, kScrubTimer, 120, nullptr);
     }
     if (over || scrubbing_) requestPreview(timeAt(point.x));
-    if (over != hovering_ || over || scrubbing_) {
+    if (over != hovering_ || over || scrubbing_ || overControls(point)) {
         hovering_ = over;
         hover_ = point;
         drawControls();
@@ -710,6 +709,10 @@ bool VideoPlayer::mouseDown(POINT point) {
         action_ = Action::PreviousFile;
     } else if (PtInRect(&nextRect_, point)) {
         action_ = Action::NextFile;
+    } else if (PtInRect(&slideRect_, point)) {
+        action_ = Action::Slideshow;
+    } else if (PtInRect(&infoRect_, point)) {
+        action_ = Action::Info;
     } else if (PtInRect(&fullRect_, point)) {
         action_ = Action::FullScreen;
     } else if (PtInRect(&muteRect_, point)) {
@@ -1042,29 +1045,28 @@ void VideoPlayer::drawControls() {
         dibHeight_ = height;
     }
 
-    // Layout, in client coordinates.
-    const int margin = static_cast<int>(16 * s), barHeight = static_cast<int>(44 * s), button = static_cast<int>(36 * s);
-    const int timeWidth = static_cast<int>((duration_ >= 3600 ? 64 : 48) * s);
-    barRect_ = RECT{margin, client.bottom - margin - barHeight, width - margin, client.bottom - margin};
-    const int middle = (barRect_.top + barRect_.bottom) / 2;
-    // Previous file, play/pause, next file on the left; full screen at the right-hand end.
-    previousRect_ = RECT{barRect_.left + static_cast<int>(4 * s), middle - button / 2, barRect_.left + static_cast<int>(4 * s) + button,
-                         middle + button / 2};
-    playRect_ = RECT{previousRect_.right, previousRect_.top, previousRect_.right + button, previousRect_.bottom};
-    nextRect_ = RECT{playRect_.right, playRect_.top, playRect_.right + button, playRect_.bottom};
-    fullRect_ = RECT{barRect_.right - static_cast<int>(4 * s) - button, middle - button / 2, barRect_.right - static_cast<int>(4 * s),
-                     middle + button / 2};
-    // Volume: a short slider before that, the speaker (mute) just before it.
-    const int volumeWidth = static_cast<int>(80 * s);
-    volumeRect_ = RECT{fullRect_.left - static_cast<int>(10 * s) - volumeWidth, barRect_.top, fullRect_.left - static_cast<int>(10 * s),
-                       barRect_.bottom};
-    muteRect_ = RECT{volumeRect_.left - static_cast<int>(6 * s) - button, middle - button / 2, volumeRect_.left - static_cast<int>(6 * s),
-                     middle + button / 2};
-    const RECT nowRect{nextRect_.right, barRect_.top, nextRect_.right + timeWidth, barRect_.bottom};
-    ccRect_ = RECT{muteRect_.left - button, muteRect_.top, muteRect_.left, muteRect_.bottom};
+    const MediaBar bar(width, client.bottom, dpi);
+    barRect_ = bar.bounds;
+    previousRect_ = bar.slot(0);
+    nextRect_ = bar.slot(1);
+    slideRect_ = bar.slot(2);
+    playRect_ = bar.slot(3);
+    infoRect_ = bar.slot(-2);
+    fullRect_ = bar.slot(-1);
+    int middle = (barRect_.top + barRect_.bottom) / 2;
+    const int gap = bar.button / 4;
+    int right = infoRect_.left;
+    volumeRect_ = {};
+    if (width >= 630 * s) {
+        volumeRect_ = {right - gap - int(80*s), barRect_.top, right - gap, barRect_.bottom};
+        right = volumeRect_.left - gap;
+    }
+    muteRect_ = {right - bar.button, barRect_.top, right, barRect_.bottom};
+    ccRect_ = {muteRect_.left - bar.button, barRect_.top, muteRect_.left, barRect_.bottom};
+    const int timeWidth = width < 520 * s ? 0 : int((duration_ >= 3600 ? 66 : 48) * s);
+    const RECT nowRect{playRect_.right, barRect_.top, playRect_.right + timeWidth, barRect_.bottom};
     const RECT totalRect{ccRect_.left - timeWidth, barRect_.top, ccRect_.left, barRect_.bottom};
-    trackRect_ = RECT{nowRect.right + static_cast<int>(8 * s), middle - static_cast<int>(2 * s), totalRect.left - static_cast<int>(8 * s),
-                      middle + static_cast<int>(2 * s)};
+    trackRect_ = {nowRect.right + gap, middle - int(2 * s), totalRect.left - gap, middle + int(2 * s)};
 
     // While a seek is under way mpv briefly has no position: keep showing the last one.
     const double position = std::clamp(property("time-pos", lastPosition_), 0.0, std::max(duration_, 0.0));
@@ -1089,46 +1091,22 @@ void VideoPlayer::drawControls() {
     target_->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 0.12f), accent.put());
 
     if (controlsVisible_) {
-    target_->FillRoundedRectangle(D2D1::RoundedRect(local(barRect_), 10 * s, 10 * s), panel.get());
-    // The file's name, just above the bar on the left (the title bar is gone in full screen),
-    // unless the file name box at the top left already shows it.
-    if (!(hovering_ || scrubbing_) && labelText_.empty()) {
-        std::wstring name = path_.substr(path_.find_last_of(L"\\/") + 1);
-        const size_t dot = name.find_last_of(L'.');
-        if (dot != std::wstring::npos && dot > 0) name.resize(dot);
-        const float maxWidth = float(barRect_.right - barRect_.left) * 0.6f;
-        ComPtr<IDWriteTextLayout> layout;
-        dwrite_->CreateTextLayout(name.c_str(), static_cast<UINT32>(name.size()), textFormat_.get(), maxWidth, 30 * s,
-                                  layout.put());
-        if (layout) {
-            layout->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-            DWRITE_TRIMMING trimming{DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
-            ComPtr<IDWriteInlineObject> ellipsis;
-            dwrite_->CreateEllipsisTrimmingSign(textFormat_.get(), ellipsis.put());
-            layout->SetTrimming(&trimming, ellipsis.get());
-            DWRITE_TEXT_METRICS metrics{};
-            layout->GetMetrics(&metrics);
-            const float textWidth = std::min(metrics.width, maxWidth);
-            layout->SetMaxWidth(textWidth + 1);
-            const float padX = 12 * s, boxHeight = 30 * s;
-            const float left = float(barRect_.left), bottom = float(barRect_.top - top) - 8 * s;
-            const D2D1_RECT_F box{left, bottom - boxHeight, left + textWidth + 2 * padX, bottom};
-            target_->FillRoundedRectangle(D2D1::RoundedRect(box, 8 * s, 8 * s), panel.get());
-            target_->DrawTextLayout(D2D1::Point2F(left + padX, box.top), layout.get(), white.get());
-        }
-    }
-    for (const RECT* button : {&previousRect_, &playRect_, &nextRect_, &fullRect_}) {
-        if (hovering_ && PtInRect(button, hover_)) target_->FillRoundedRectangle(D2D1::RoundedRect(local(*button), 6 * s, 6 * s), accent.get());
+    panel->SetColor(D2D1::ColorF(0.07f, 0.07f, 0.08f, 0.92f));
+    target_->FillRectangle(local(barRect_), panel.get());
+    for (const RECT* button : {&previousRect_, &playRect_, &nextRect_, &slideRect_, &infoRect_, &fullRect_}) {
+        if (PtInRect(button, hover_)) target_->FillRoundedRectangle(D2D1::RoundedRect(local(*button), 6 * s, 6 * s), accent.get());
     }
     target_->DrawText(L"\xE892", 1, iconFormat_.get(), local(previousRect_), white.get());  // previous file
     target_->DrawText(L"\xE893", 1, iconFormat_.get(), local(nextRect_), white.get());      // next file
+    MediaBar::screen(target_.get(), local(slideRect_), white.get(), slideshow_);
+    target_->DrawText(L"\xE946", 1, iconFormat_.get(), local(infoRect_), white.get());
     target_->DrawText(fullScreen_ ? L"\xE73F" : L"\xE740", 1, iconFormat_.get(), local(fullRect_), white.get());
     const wchar_t* playGlyph = isPaused || ended_ ? L"\xE768" : L"\xE769";
     target_->DrawText(playGlyph, 1, iconFormat_.get(), local(playRect_), white.get());
     // The speaker shows the level: muted, then one to three waves.
     const wchar_t* muteGlyph = muted || volume < 1 ? L"\xE74F" : volume < 34 ? L"\xE993" : volume < 67 ? L"\xE994" : L"\xE995";
     target_->DrawText(muteGlyph, 1, iconFormat_.get(), local(muteRect_), white.get());
-    {
+    if (volumeRect_.right > volumeRect_.left) {
         // The volume slider: a thin track, filled to the level (dimmed while muted), with a knob.
         D2D1_RECT_F slider = local(volumeRect_);
         const float middleY = (slider.top + slider.bottom) / 2;
@@ -1142,14 +1120,14 @@ void VideoPlayer::drawControls() {
         target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(level.right, middleY), 5 * s, 5 * s), fill);
     }
     for (const RECT* button : {&muteRect_, &ccRect_}) {
-        if (hovering_ && PtInRect(button, hover_)) target_->FillRoundedRectangle(D2D1::RoundedRect(local(*button), 6 * s, 6 * s), accent.get());
+        if (PtInRect(button, hover_)) target_->FillRoundedRectangle(D2D1::RoundedRect(local(*button), 6 * s, 6 * s), accent.get());
     }
     target_->DrawText(L"\xE7F0", 1, iconFormat_.get(), local(ccRect_), white.get());  // subtitles and audio
     const std::wstring now = clock(shownTime), total = clock(duration_);
-    target_->DrawText(now.c_str(), static_cast<UINT32>(now.size()), textFormat_.get(), local(nowRect), white.get());
+    if (timeWidth) target_->DrawText(now.c_str(), static_cast<UINT32>(now.size()), textFormat_.get(), local(nowRect), white.get());
     ComPtr<ID2D1SolidColorBrush> soft;
     target_->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 0.75f), soft.put());
-    target_->DrawText(total.c_str(), static_cast<UINT32>(total.size()), textFormat_.get(), local(totalRect), soft.get());
+    if (timeWidth) target_->DrawText(total.c_str(), static_cast<UINT32>(total.size()), textFormat_.get(), local(totalRect), soft.get());
 
     // Timeline: thicker under the pointer, played part solid, a knob at the playhead.
     D2D1_RECT_F track = local(trackRect_);
@@ -1210,7 +1188,7 @@ void VideoPlayer::drawControls() {
 
     // A moment's message ("Subtitles: English") above the bar.
     if (!toast_.empty()) {
-        const float boxWidth = std::min(float(width) - 2 * margin, 420 * s), boxHeight = 34 * s;
+        const float boxWidth = std::min(float(width) - 2 * bar.edge, 420 * s), boxHeight = 34 * s;
         const float x = (width - boxWidth) / 2, bottomY = float(barRect_.top - top) - 18 * s - (hovering_ ? 170 * s : 0);
         const D2D1_RECT_F box{x, bottomY - boxHeight, x + boxWidth, bottomY};
         target_->FillRoundedRectangle(D2D1::RoundedRect(box, 8 * s, 8 * s), panel.get());
@@ -1351,7 +1329,7 @@ void VideoPlayer::cycleSubtitles(bool forward) {
         if (track.subtitle) subtitles.push_back(track);
     }
     if (subtitles.empty()) {
-        flash(L"No subtitles for this video");
+        flash(tr(L"Aucun sous-titre disponible", L"No subtitles for this video"));
         return;
     }
     // Off, then each track in turn.
@@ -1364,11 +1342,11 @@ void VideoPlayer::cycleSubtitles(bool forward) {
     index = (index + (forward ? 1 : count - 1)) % count;
     if (index == 0) {
         selectSubtitle(0);
-        flash(L"Subtitles off");
+        flash(tr(L"Sous-titres désactivés", L"Subtitles off"));
     } else {
         selectSubtitle(subtitles[index - 1].id);
         lastSubtitle_ = subtitles[index - 1].id;
-        flash(L"Subtitles: " + label(subtitles[index - 1]));
+        flash(std::wstring(tr(L"Sous-titres • ", L"Subtitles: ")) + label(subtitles[index - 1]));
     }
 }
 
@@ -1378,7 +1356,7 @@ void VideoPlayer::toggleSubtitles() {
     if (current) {
         lastSubtitle_ = current;
         selectSubtitle(0);
-        flash(L"Subtitles off");
+        flash(tr(L"Sous-titres désactivés", L"Subtitles off"));
         return;
     }
     const auto list = tracks();
@@ -1400,18 +1378,18 @@ void VideoPlayer::toggleSubtitles() {
         }
     }
     if (!pick) {
-        flash(L"No subtitles for this video");
+        flash(tr(L"Aucun sous-titre disponible", L"No subtitles for this video"));
         return;
     }
     selectSubtitle(pick->id);
     lastSubtitle_ = pick->id;
-    flash(L"Subtitles: " + label(*pick));
+    flash(std::wstring(tr(L"Sous-titres • ", L"Subtitles: ")) + label(*pick));
 }
 
 void VideoPlayer::fillTrackMenus(HMENU subtitles, HMENU audio) {
     const auto list = tracks();
     const int current = std::atoi(stringProperty("sid").c_str());
-    AppendMenuW(subtitles, MF_STRING | (current == 0 ? MF_CHECKED : 0), kTrackMenuBase + kMenuOff, L"Off\tV");
+    AppendMenuW(subtitles, MF_STRING | (current == 0 ? MF_CHECKED : 0), kTrackMenuBase + kMenuOff, tr(L"Désactivé\tV", L"Off\tV"));
     int index = 0;
     for (const auto& track : list) {
         if (!track.subtitle || index >= kMenuLoadFile - kMenuFirstSubtitle) continue;
@@ -1420,7 +1398,7 @@ void VideoPlayer::fillTrackMenus(HMENU subtitles, HMENU audio) {
         ++index;
     }
     AppendMenuW(subtitles, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(subtitles, MF_STRING, kTrackMenuBase + kMenuLoadFile, L"Load subtitle file...");
+    AppendMenuW(subtitles, MF_STRING, kTrackMenuBase + kMenuLoadFile, tr(L"Charger des sous-titres...", L"Load subtitle file..."));
     if (!audio) return;
     index = 0;
     for (const auto& track : list) {
@@ -1437,8 +1415,8 @@ void VideoPlayer::appendTrackMenus(HMENU menu) {
     HMENU subtitles = CreatePopupMenu();
     HMENU audio = audioTracks > 1 ? CreatePopupMenu() : nullptr;
     fillTrackMenus(subtitles, audio);
-    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(subtitles), L"Subtitles");
-    if (audio) AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(audio), L"Audio track");
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(subtitles), tr(L"Sous-titres", L"Subtitles"));
+    if (audio) AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(audio), tr(L"Piste audio", L"Audio track"));
 }
 
 void VideoPlayer::showTrackMenu() {
@@ -1449,7 +1427,7 @@ void VideoPlayer::showTrackMenu() {
     fillTrackMenus(menu, audio);  // subtitles straight in the menu, audio tracks below
     if (audio) {
         AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(audio), L"Audio track");
+        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(audio), tr(L"Piste audio", L"Audio track"));
     }
     POINT corner{ccRect_.left, ccRect_.top};
     ClientToScreen(parent_, &corner);
@@ -1467,7 +1445,7 @@ bool VideoPlayer::trackCommand(int id) {
         const int current = std::atoi(stringProperty("sid").c_str());
         if (current) lastSubtitle_ = current;
         selectSubtitle(0);
-        flash(L"Subtitles off");
+        flash(tr(L"Sous-titres désactivés", L"Subtitles off"));
     } else if (item == kMenuLoadFile) {
         loadSubtitleFile();
     } else {
@@ -1478,7 +1456,7 @@ bool VideoPlayer::trackCommand(int id) {
             if (subtitle) {
                 selectSubtitle(track.id);
                 lastSubtitle_ = track.id;
-                flash(L"Subtitles: " + label(track));
+                flash(std::wstring(tr(L"Sous-titres • ", L"Subtitles: ")) + label(track));
             } else {
                 api()->setPropertyString(static_cast<mpv_handle*>(mpv_), "aid", std::to_string(track.id).c_str());
                 flash(L"Audio: " + label(track));
@@ -1495,7 +1473,8 @@ void VideoPlayer::loadSubtitleFile() {
     const std::wstring folder = Navigator::folderOf(path_);
     OPENFILENAMEW dialog{sizeof(dialog)};
     dialog.hwndOwner = parent_;
-    dialog.lpstrFilter = L"Subtitles\0*.srt;*.ass;*.ssa;*.vtt;*.sub;*.idx;*.sup\0All files\0*.*\0";
+    dialog.lpstrFilter = tr(L"Sous-titres\0*.srt;*.ass;*.ssa;*.vtt;*.sub;*.idx;*.sup\0Tous les fichiers\0*.*\0",
+                            L"Subtitles\0*.srt;*.ass;*.ssa;*.vtt;*.sub;*.idx;*.sup\0All files\0*.*\0");
     dialog.lpstrFile = file;
     dialog.nMaxFile = static_cast<DWORD>(std::size(file));
     dialog.lpstrInitialDir = folder.c_str();
@@ -1505,7 +1484,7 @@ void VideoPlayer::loadSubtitleFile() {
     run(api(), static_cast<mpv_handle*>(mpv_), {"sub-add", chosen.c_str(), "select"});
     lastSubtitle_ = std::atoi(stringProperty("sid").c_str());
     const std::wstring name(file);
-    flash(L"Subtitles: " + name.substr(name.find_last_of(L"\\/") + 1));
+    flash(std::wstring(tr(L"Sous-titres • ", L"Subtitles: ")) + name.substr(name.find_last_of(L"\\/") + 1));
 }
 
 void VideoPlayer::placeSubtitles() {
@@ -1515,7 +1494,7 @@ void VideoPlayer::placeSubtitles() {
     // mpv measures the margin in pixels of a 720-pixel-high window; 22 is its own default.
     int margin = 22;
     if (controlsVisible_ && client.bottom > 0) {
-        const double covered = (16 + 44 + 14) * GetDpiForWindow(parent_) / 96.0;
+        const double covered = (MediaBar::height + 14) * GetDpiForWindow(parent_) / 96.0;
         margin = std::max(22, static_cast<int>(covered / client.bottom * 720 + 0.5));
     }
     api()->setPropertyString(static_cast<mpv_handle*>(mpv_), "sub-margin-y", std::to_string(margin).c_str());

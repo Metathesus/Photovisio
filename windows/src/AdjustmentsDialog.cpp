@@ -1,3 +1,4 @@
+#include "Language.h"
 #include "AdjustmentsDialog.h"
 
 #include <commctrl.h>
@@ -30,6 +31,7 @@ constexpr int kAuto = 200;
 constexpr int kReset = 201;
 constexpr int kClose = 202;
 
+const wchar_t* frenchLabels[] = {L"Luminosité", L"Contraste", L"Saturation", L"Gamma", L"Netteté", L"Cyan / Rouge", L"Magenta / Vert", L"Jaune / Bleu"};
 HWND g_window = nullptr;
 HWND g_sliders[std::size(kSliders)] = {};
 HWND g_auto = nullptr;
@@ -134,19 +136,19 @@ void AdjustmentsDialog::show(HWND owner, const Adjustments& current, Changed onC
 
     const DWORD style = WS_CAPTION | WS_SYSMENU | WS_POPUP;
     const DWORD exStyle = WS_EX_CONTROLPARENT | WS_EX_TOOLWINDOW;
-    g_window = CreateWindowExW(exStyle, kClass, L"Adjustments", style, 0, 0, 100, 100, owner, nullptr,
+    g_window = CreateWindowExW(exStyle, kClass, tr(L"Réglages", L"Adjustments"), style, 0, 0, 100, 100, owner, nullptr,
                                GetModuleHandleW(nullptr), nullptr);
     int y = 14;
     for (size_t i = 0; i < std::size(kSliders); ++i) {
-        make(L"STATIC", kSliders[i].label, SS_RIGHT, 10, y + 6, 110, 20);
+        make(L"STATIC", french ? frenchLabels[i] : kSliders[i].label, SS_RIGHT, 10, y + 6, 110, 20);
         g_sliders[i] = make(TRACKBAR_CLASSW, L"", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP, 126, y, 260, 30, kFirstSlider + int(i));
         SendMessageW(g_sliders[i], TBM_SETRANGE, TRUE, MAKELPARAM(kSliders[i].minimum, 100));
         y += 36;
     }
-    g_auto = make(L"BUTTON", L"Auto correction (F5)", BS_AUTOCHECKBOX | WS_TABSTOP, 126, y + 4, 200, 22, kAuto);
+    g_auto = make(L"BUTTON", tr(L"Correction auto (F5)", L"Auto correction (F5)"), BS_AUTOCHECKBOX | WS_TABSTOP, 126, y + 4, 200, 22, kAuto);
     y += 38;
-    make(L"BUTTON", L"Reset", BS_PUSHBUTTON | WS_TABSTOP, 126, y, 90, 28, kReset);
-    make(L"BUTTON", L"Close", BS_DEFPUSHBUTTON | WS_TABSTOP, 296, y, 90, 28, kClose);
+    make(L"BUTTON", tr(L"Réinitialiser", L"Reset"), BS_PUSHBUTTON | WS_TABSTOP, 126, y, 90, 28, kReset);
+    make(L"BUTTON", tr(L"Fermer", L"Close"), BS_DEFPUSHBUTTON | WS_TABSTOP, 296, y, 90, 28, kClose);
     y += 44;
     refresh();
 

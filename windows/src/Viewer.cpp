@@ -1,4 +1,5 @@
 #include "Viewer.h"
+#include "MediaBar.h"
 
 #include "AdjustmentsDialog.h"
 #include "Editing.h"
@@ -6,8 +7,8 @@
 #include "ParameterStore.h"
 #include "PasswordDialog.h"
 #include "Pdf.h"
-#include "SettingsDialog.h"
-#include "Version.h"
+#include "Language.h"
+#include "About.h"
 
 #include <commdlg.h>
 #include <d2d1effects.h>
@@ -57,7 +58,7 @@ constexpr UINT kBusyDelayMs = 150;
 // Some PDF pages take PDFium over a second (DeviceN-coloured photos), so read a long way ahead:
 // by the time you reach a heavy page it's usually done. A screen at window size is ~10 MB.
 constexpr int kPdfPrefetch = 24;
-constexpr wchar_t kClassName[] = L"GlanceViewer";
+constexpr wchar_t kClassName[] = L"PhotovisioViewer";
 constexpr size_t kGpuBudget = size_t(1) << 30;  // 1 GB of decoded-ahead textures
 constexpr int kSlideshowChoices[] = {1, 2, 3, 5, 10, 30};
 constexpr UINT kEditedMarker = 0xFFFFFFFF;  // DecodeRequest::longSide of a cropped picture's cache key
@@ -115,7 +116,6 @@ enum Command {
     CmdExit,
     CmdSortBase = 100,      // + SortOrder
     CmdIntervalBase = 200,  // + index into kSlideshowChoices
-    CmdLosslessBase = 300,  // + 0 right, 1 left, 2 180°, 3 flip horizontal, 4 flip vertical
     CmdPdfLayoutBase = 400, // + Settings::pdfLayout
 };
 
@@ -161,7 +161,7 @@ std::unordered_set<std::wstring> supportedExtensions(bool withPictures, bool wit
     return extensions;
 }
 
-/// Glance's file types, with their icons, for every extension this copy can open (FileTypes.h).
+/// Photovisio's file types, with their icons, for every extension this copy can open (FileTypes.h).
 bool registerFileTypes() {
     std::vector<std::wstring> pictures, videos;
     for (const std::wstring& extension : Decoder::supportedExtensions()) {
@@ -192,64 +192,6 @@ ComPtr<ID3D11Device> createDevice() {
 }
 
 
-// MARK: - PDF and video thumbnails in Explorer (GlanceThumbnails.dll, beside Glance.exe)
-
-// Checked for PDFs and MP4s: an older GlanceThumbnails.dll registered PDFs only, so it reads as off
-// until it's turned on again, which adds the videos.
-constexpr const wchar_t* kThumbnailHandlerKeys[] = {
-    L"Software\\Classes\\.pdf\\ShellEx\\{e357fccd-a995-4576-b01f-234630154e96}",
-    L"Software\\Classes\\.mp4\\ShellEx\\{e357fccd-a995-4576-b01f-234630154e96}"};
-constexpr wchar_t kThumbnailServerKey[] =
-    L"Software\\Classes\\CLSID\\{B6E3C3A1-5F0D-4E8B-9C2A-7D41E6F0A9B3}\\InprocServer32";
-constexpr wchar_t kThumbnailClsid[] = L"{B6E3C3A1-5F0D-4E8B-9C2A-7D41E6F0A9B3}";
-
-std::wstring thumbnailDll() {
-    wchar_t exe[MAX_PATH * 4];
-    const DWORD length = GetModuleFileNameW(nullptr, exe, static_cast<DWORD>(std::size(exe)));
-    return Navigator::folderOf(std::wstring(exe, length)) + L"\\GlanceThumbnails.dll";
-}
-
-bool thumbnailDllPresent() {
-    return GetFileAttributesW(thumbnailDll().c_str()) != INVALID_FILE_ATTRIBUTES;
-}
-
-/// Registered for all users (the only kind Explorer uses), from this copy of Glance.
-bool thumbnailsRegistered() {
-    wchar_t value[MAX_PATH * 4] = L"";
-    DWORD size = sizeof(value);
-    for (const wchar_t* key : kThumbnailHandlerKeys) {
-        size = sizeof(value);
-        if (RegGetValueW(HKEY_LOCAL_MACHINE, key, nullptr, RRF_RT_REG_SZ, nullptr, value, &size) != ERROR_SUCCESS ||
-            _wcsicmp(value, kThumbnailClsid) != 0) {
-            return false;
-        }
-    }
-    size = sizeof(value);
-    if (RegGetValueW(HKEY_LOCAL_MACHINE, kThumbnailServerKey, nullptr, RRF_RT_REG_SZ, nullptr, value, &size) != ERROR_SUCCESS) {
-        return false;
-    }
-    return _wcsicmp(value, thumbnailDll().c_str()) == 0;
-}
-
-/// Runs regsvr32 as administrator (Windows asks first). False if it failed or was cancelled.
-bool runRegsvr32(HWND owner, bool unregister) {
-    const std::wstring arguments = std::wstring(unregister ? L"/u " : L"") + L"/s \"" + thumbnailDll() + L"\"";
-    SHELLEXECUTEINFOW run{sizeof(run)};
-    run.fMask = SEE_MASK_NOCLOSEPROCESS;
-    run.hwnd = owner;
-    run.lpVerb = L"runas";
-    run.lpFile = L"regsvr32.exe";
-    run.lpParameters = arguments.c_str();
-    run.nShow = SW_HIDE;
-    if (!ShellExecuteExW(&run) || !run.hProcess) return false;
-    WaitForSingleObject(run.hProcess, INFINITE);
-    DWORD code = 1;
-    GetExitCodeProcess(run.hProcess, &code);
-    CloseHandle(run.hProcess);
-    if (code != 0) SetLastError(ERROR_GEN_FAILURE);  // ran, but refused
-    return code == 0;
-}
-
 }  // namespace
 
 Viewer::Viewer(HINSTANCE instance) : instance_(instance), settings_(Settings::load()) {
@@ -274,7 +216,7 @@ bool Viewer::create() {
     wc.lpfnWndProc = windowProc;
     wc.hInstance = instance_;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    // glance.ico (resource 1): large for Alt+Tab, small for the title bar and taskbar.
+    // photovisio.ico (resource 1): large for Alt+Tab, small for the title bar and taskbar.
     wc.hIcon = static_cast<HICON>(LoadImageW(instance_, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXICON),
                                              GetSystemMetrics(SM_CYICON), LR_DEFAULTCOLOR));
     wc.hIconSm = static_cast<HICON>(LoadImageW(instance_, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON),
@@ -291,7 +233,7 @@ bool Viewer::create() {
     int x = work.left + (work.right - work.left - width) / 2;
     int y = work.top + (work.bottom - work.top - height) / 2;
     // Clipping children keeps painting off the video's window when there is one.
-    hwnd_ = CreateWindowExW(WS_EX_ACCEPTFILES, kClassName, L"Glance", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, x, y, width, height,
+    hwnd_ = CreateWindowExW(WS_EX_ACCEPTFILES, kClassName, L"Photovisio", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, x, y, width, height,
                             nullptr, nullptr, instance_, this);
     if (!hwnd_) return false;
 
@@ -317,7 +259,7 @@ bool Viewer::create() {
     unsigned threads = std::clamp(std::thread::hardware_concurrency() / 4, 2u, 4u);
     pipeline_ = std::make_unique<Pipeline>(hwnd_, WM_APP_DECODED, cacheLimit(), threads);
     trace("window and decoder threads created");
-    // Glance's file types are registered only when you ask (CmdFileTypes), not at launch: a new
+    // Photovisio's file types are registered only when you ask (CmdFileTypes), not at launch: a new
     // unsigned program quietly rewriting a few hundred "open with" entries is what Windows
     // Defender's behaviour monitoring treats as a threat.
     return true;
@@ -330,14 +272,43 @@ size_t Viewer::cacheLimit() const {
     return static_cast<size_t>(std::min<ULONGLONG>(memory.ullTotalPhys / 4, ULONGLONG(4) << 30));
 }
 
-void Viewer::show(int showCommand) {
-    if (settings_.startFullScreen()) {
-        setFullScreen(true);
-    } else {
-        ShowWindow(hwnd_, settings_.maximized ? SW_MAXIMIZE : showCommand);
-    }
+bool Viewer::registerTypes() { return registerFileTypes(); }
+
+void Viewer::invalidateFile(const std::wstring& path) {
+    if (pipeline_) pipeline_->invalidate(path);
+    forgetGpu(path);
+}
+
+void Viewer::browse(std::vector<FileEntry> files, const std::wstring& path, SortOrder order, bool descending) {
+    changed_ = false;
+    settings_.sortOrder = appliedSort_ = order;
+    settings_.descending = appliedDescending_ = descending;
+    navigator_.setFiles(std::move(files), path);
+    frame_ = 0;
+    showCurrent();
+    show(SW_SHOW);
+}
+
+void Viewer::show(int) {
+    setFullScreen(true);
+    ShowWindow(hwnd_, SW_SHOW);
+    SetForegroundWindow(hwnd_);
+    SetFocus(hwnd_);
     UpdateWindow(hwnd_);
-    trace("window shown");
+}
+
+void Viewer::back() {
+    if (!IsWindowVisible(hwnd_)) return;
+    std::wstring path = navigator_.current() ? *navigator_.current() : L"";
+    setSlideshow(false);
+    if (GetCapture() == hwnd_) ReleaseCapture();
+    dragging_ = zoomBox_ = selecting_ = holdPending_ = magnifying_ = false;
+    KillTimer(hwnd_, kHoldTimer);
+    navigator_.setFiles({}, L"");
+    pipeline_->prefetch({});
+    showCurrent();
+    ShowWindow(hwnd_, SW_HIDE);
+    if (onReturn) onReturn(path, settings_.sortOrder, settings_.descending);
 }
 
 void Viewer::paintWithGdi(HDC dc) {
@@ -455,11 +426,18 @@ LRESULT Viewer::handle(UINT message, WPARAM wParam, LPARAM lParam) {
             return 0;
         }
         if (wParam == kVideoTickTimer) {
-            if (showingVideo_ && video_) video_->tick();
+            if (showingVideo_ && video_) {
+                video_->tick();
+                if (video_->finished() && navigator_.at(1)) {
+                    direction_ = 1;
+                    goToFile(1);
+                    if (slideshow_) setSlideshow(true);
+                }
+            }
             return 0;
         }
         if (wParam == kSlideshowTimer) {
-            if (showingVideo_ && video_ && video_->playing()) return 0;  // a video plays to its end first
+            if (showingVideo_ && video_ && !video_->finished()) return 0;  // a video plays to its end first
             direction_ = 1;
             if (showingPdf() && frame_ + 1 < pdfScreens_) {
                 ++frame_;
@@ -492,7 +470,7 @@ LRESULT Viewer::handle(UINT message, WPARAM wParam, LPARAM lParam) {
             if (showingVideo_) {
                 if (barVisible_ && !(video_ && video_->overControls(lastMouse_))) barVisible_ = false;
                 syncVideoControls();
-            } else if (barVisible_ && controlBarHit(lastMouse_) < 0) {
+            } else if (barVisible_ && !overPhotoBar(lastMouse_)) {
                 barVisible_ = false;
                 barHover_ = -1;
                 render();
@@ -507,7 +485,7 @@ LRESULT Viewer::handle(UINT message, WPARAM wParam, LPARAM lParam) {
             RECT client{};
             GetClientRect(hwnd_, &client);
             if (settings_.hideCursor && !dragging_ && WindowFromPoint(pointer) == hwnd_ && PtInRect(&client, inside) &&
-                !(showingVideo_ && video_ && video_->overControls(lastMouse_))) {
+                !barVisible_ && !(showingVideo_ && video_ && video_->overControls(lastMouse_))) {
                 cursorHidden_ = true;
                 hiddenAt_ = pointer;
                 SetCursor(nullptr);
@@ -639,6 +617,14 @@ LRESULT Viewer::handle(UINT message, WPARAM wParam, LPARAM lParam) {
                 ReleaseCapture();
                 goToFile(1);
                 return 0;
+            case VideoPlayer::Action::Slideshow:
+                ReleaseCapture();
+                command(CmdSlideshow);
+                return 0;
+            case VideoPlayer::Action::Info:
+                ReleaseCapture();
+                command(CmdInfo);
+                return 0;
             case VideoPlayer::Action::FullScreen:
                 ReleaseCapture();
                 setFullScreen(!fullScreen_);
@@ -653,6 +639,7 @@ LRESULT Viewer::handle(UINT message, WPARAM wParam, LPARAM lParam) {
             render();
             return 0;
         }
+        if (overPhotoBar(p)) return 0;
         if (endPage_ && neighbourPdf(endPage_) && pointInRect(endButton_, p)) {
             goToFile(endPage_);  // Next (or Previous) document
             render();
@@ -750,28 +737,10 @@ LRESULT Viewer::handle(UINT message, WPARAM wParam, LPARAM lParam) {
     case WM_LBUTTONDBLCLK: {
         // Two quick clicks on a button (Next twice, say) are two presses, not a double-click.
         const POINT p{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
-        if (showingVideo_ ? video_ && video_->overControls(p) : barVisible_ && controlBarHit(p) >= 0) {
+        if (showingVideo_ ? video_ && video_->overControls(p) : overPhotoBar(p)) {
             return handle(WM_LBUTTONDOWN, wParam, lParam);
         }
-        if (showingVideo_) {
-            // The first click already toggled play/pause; undo that, and switch full screen.
-            if (video_ && !video_->overControls(p)) {
-                video_->togglePause();
-                setFullScreen(!fullScreen_);
-            }
-            return 0;
-        }
-        if (!current_ || endPage_) return 0;
-        // Toggle between fitting the window and zoomed in at the clicked point: 100% when that's
-        // bigger, else (a small image enlarged to fit, or one shown at its size) twice the fit.
-        double fit = fitZoom();
-        if (zoomMode_ == ZoomMode::Fit || std::abs(zoom_ - fit) < 0.001) {
-            setZoom(fit < 0.99 ? 1.0 : fit * 2, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
-        } else {
-            zoomMode_ = ZoomMode::Fit;
-            applyZoomMode();
-            render();
-        }
+        back();
         return 0;
     }
 
@@ -786,6 +755,24 @@ LRESULT Viewer::handle(UINT message, WPARAM wParam, LPARAM lParam) {
             ClientToScreen(hwnd_, &p);
             x = p.x;
             y = p.y;
+        }
+        POINT at{x, y};
+        ScreenToClient(hwnd_, &at);
+        RECT client{};
+        GetClientRect(hwnd_, &client);
+        auto slides = MediaBar(client.right, client.bottom, GetDpiForWindow(hwnd_)).slot(2);
+        if (barVisible_ && PtInRect(&slides, at)) {
+            HMENU intervals = CreatePopupMenu();
+            for (int i = 0; i < int(std::size(kSlideshowChoices)); ++i) {
+                int seconds = kSlideshowChoices[i];
+                auto label = std::to_wstring(seconds) + L" s";
+                AppendMenuW(intervals, MF_STRING | (seconds == settings_.slideshowSeconds ? MF_CHECKED : 0),
+                            CmdIntervalBase + i, label.c_str());
+            }
+            int id = TrackPopupMenu(intervals, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, hwnd_, nullptr);
+            DestroyMenu(intervals);
+            if (id) command(id);
+            return 0;
         }
         showContextMenu(x, y);
         return 0;
@@ -879,7 +866,7 @@ bool Viewer::onKey(WPARAM key, bool control, bool shift) {
     case VK_F2: command(control ? CmdFilename : CmdInfo); break;
     case VK_F4: command(CmdKeepAdjustments); break;
     case VK_F5: command(CmdAutoCorrect); break;
-    case VK_DELETE: command(CmdRecycle); break;
+    case VK_DELETE: if (!keyRepeating_) command(CmdRecycle); break;
     case VK_RETURN:
         if (!hasSelection_) return false;
         command(CmdCrop);
@@ -920,13 +907,8 @@ bool Viewer::onKey(WPARAM key, bool control, bool shift) {
             if (magnifying_) endMagnify();
         } else if (hasSelection_) {
             hasSelection_ = false;
-        } else if (slideshow_) {
-            setSlideshow(false);
-        } else if (settings_.escapeCloses) {
-            DestroyWindow(hwnd_);
-            return true;
-        } else if (fullScreen_) {
-            setFullScreen(false);
+        } else if (!keyRepeating_) {
+            back();
         }
         break;
     default:
@@ -937,6 +919,7 @@ bool Viewer::onKey(WPARAM key, bool control, bool shift) {
 }
 
 void Viewer::setFullScreen(bool on) {
+    if (!on) { back(); return; }
     if (on == fullScreen_) return;
     fullScreen_ = on;
     if (on) {
@@ -948,19 +931,14 @@ void Viewer::setFullScreen(bool on) {
         SetWindowLongPtrW(hwnd_, GWL_STYLE, WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN);
         SetWindowPos(hwnd_, HWND_TOP, r.left, r.top, r.right - r.left, r.bottom - r.top,
                      SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
-    } else {
-        SetWindowLongPtrW(hwnd_, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN);
-        if (windowedPlacement_.showCmd == SW_HIDE) windowedPlacement_.showCmd = SW_SHOWNORMAL;
-        SetWindowPlacement(hwnd_, &windowedPlacement_);
-        SetWindowPos(hwnd_, nullptr, 0, 0, 0, 0,
-                     SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER);
+
     }
 }
 
 void Viewer::updateTitle() {
     const std::wstring* path = navigator_.current();
     if (!path) {
-        SetWindowTextW(hwnd_, L"Glance");
+        SetWindowTextW(hwnd_, L"Photovisio");
         return;
     }
     std::wstring title = fileName(*path) + L"  -  " + std::to_wstring(navigator_.index() + 1) + L" / " +
@@ -988,22 +966,22 @@ void Viewer::updateTitle() {
             }
         }
         title += L"  -  " + std::to_wstring(static_cast<int>(std::lround(zoom_ * 100))) + L"%";
-        if (edited_ || !adjustments_.isIdentity()) title += L"  -  edited";
+        if (edited_ || !adjustments_.isIdentity()) title += tr(L"  -  modifiée", L"  -  edited");
     } else if (!waiting_ && showingPdf()) {
         // One page failed; the rest of the document is still there.
         title += L"  -  screen " + std::to_wstring(frame_ + 1) + L" of " + std::to_wstring(pdfScreens_) +
                  L" couldn't be shown (Space for the next)";
     } else if (!waiting_) {
-        title += L"  -  can't open this file";
+        title += tr(L"  -  impossible d’ouvrir ce fichier", L"  -  can't open this file");
     }
-    title += L"  -  Glance";
+    title += L"  -  Photovisio";
     SetWindowTextW(hwnd_, title.c_str());
 }
 
 void Viewer::showContextMenu(int x, int y) {
     // One layout for every kind of file, so things are always in the same place: moving between
     // files first, then what's particular to pictures, PDFs or videos, then the file itself, the
-    // clipboard, display, and Glance. Only what applies to the file on screen is offered.
+    // clipboard, display, and Photovisio. Only what applies to the file on screen is offered.
     enum class Kind { Picture, Pdf, Video };
     const Kind kind = showingVideo_ ? Kind::Video : showingPdf() ? Kind::Pdf : Kind::Picture;
     const bool hasImage = current_ != nullptr;
@@ -1019,50 +997,48 @@ void Viewer::showContextMenu(int x, int y) {
     HMENU menu = CreatePopupMenu();
 
     // 1. Moving between files (in a PDF, Page Down turns pages; these always change file).
-    add(menu, CmdNextFile, kind == Kind::Pdf ? L"Next file\tCtrl+PgDn" : L"Next file\tPage Down", severalFiles);
-    add(menu, CmdPreviousFile, kind == Kind::Pdf ? L"Previous file\tCtrl+PgUp" : L"Previous file\tPage Up", severalFiles);
+    add(menu, CmdNextFile, kind == Kind::Pdf ? tr(L"Fichier suivant\tCtrl+PgDn", L"Next file\tCtrl+PgDn") : tr(L"Fichier suivant\tPage Down", L"Next file\tPage Down"), severalFiles);
+    add(menu, CmdPreviousFile, kind == Kind::Pdf ? tr(L"Fichier précédent\tCtrl+PgUp", L"Previous file\tCtrl+PgUp") : tr(L"Fichier précédent\tPage Up", L"Previous file\tPage Up"), severalFiles);
     HMENU navigation = CreatePopupMenu();
-    add(navigation, CmdFirst, L"First file\tHome", severalFiles);
-    add(navigation, CmdLast, L"Last file\tEnd", severalFiles);
-    separator(navigation);
-    add(navigation, CmdLoop, L"Loop through folder", true, settings_.loop);
+    add(navigation, CmdFirst, tr(L"Premier fichier\tHome", L"First file\tHome"), severalFiles);
+    add(navigation, CmdLast, tr(L"Dernier fichier\tEnd", L"Last file\tEnd"), severalFiles);
     submenu(menu, navigation, L"Navigation");
     HMENU order = CreatePopupMenu();
-    const wchar_t* orders[] = {L"File name", L"Date modified", L"Date created", L"File size", L"Random"};
+    const wchar_t* orders[] = {tr(L"Nom du fichier", L"File name"), tr(L"Date de modification", L"Date modified"), tr(L"Date de création", L"Date created"), tr(L"Taille", L"File size"), tr(L"Aléatoire", L"Random")};
     for (int i = 0; i < 5; ++i) add(order, CmdSortBase + i, orders[i], true, static_cast<int>(settings_.sortOrder) == i);
     separator(order);
-    add(order, CmdDescending, L"Descending", true, settings_.descending);
-    submenu(menu, order, L"Display order");
+    add(order, CmdDescending, tr(L"Décroissant", L"Descending"), true, settings_.descending);
+    submenu(menu, order, tr(L"Trier par", L"Display order"));
     HMENU slideshow = CreatePopupMenu();
-    add(slideshow, CmdSlideshow, slideshow_ ? L"Stop slideshow\tS" : L"Start slideshow\tS",
+    add(slideshow, CmdSlideshow, slideshow_ ? tr(L"Arrêter le diaporama\tS", L"Stop slideshow\tS") : tr(L"Démarrer le diaporama\tS", L"Start slideshow\tS"),
         severalFiles || (kind == Kind::Pdf && pdfScreens_ > 1));
     separator(slideshow);
     for (int i = 0; i < static_cast<int>(std::size(kSlideshowChoices)); ++i) {
-        std::wstring text = std::to_wstring(kSlideshowChoices[i]) + (kSlideshowChoices[i] == 1 ? L" second" : L" seconds");
+        std::wstring text = std::to_wstring(kSlideshowChoices[i]) + (kSlideshowChoices[i] == 1 ? tr(L" seconde", L" second") : tr(L" secondes", L" seconds"));
         add(slideshow, CmdIntervalBase + i, text.c_str(), true, settings_.slideshowSeconds == kSlideshowChoices[i]);
     }
-    submenu(menu, slideshow, L"Slideshow");
+    submenu(menu, slideshow, tr(L"Diaporama", L"Slideshow"));
     separator(menu);
 
     // 2. What's particular to this kind of file.
     auto zoomMenu = [&] {
         HMENU zoom = CreatePopupMenu();
-        add(zoom, CmdZoomIn, L"Zoom in\t+", hasImage);
-        add(zoom, CmdZoomOut, L"Zoom out\t-", hasImage);
-        add(zoom, CmdFit, L"Fit to window\t0", hasImage);
-        add(zoom, CmdActual, L"Actual size (100%)\t1", hasImage);
+        add(zoom, CmdZoomIn, tr(L"Zoom avant\t+", L"Zoom in\t+"), hasImage);
+        add(zoom, CmdZoomOut, tr(L"Zoom arrière\t-", L"Zoom out\t-"), hasImage);
+        add(zoom, CmdFit, tr(L"Adapter à l’écran\t0", L"Fit to window\t0"), hasImage);
+        add(zoom, CmdActual, tr(L"Taille réelle (100%)\t1", L"Actual size (100%)\t1"), hasImage);
         submenu(menu, zoom, L"Zoom");
     };
     if (kind == Kind::Video) {
         const bool open = video_ && video_->isOpen();
-        add(menu, CmdPlayPause, open && !video_->paused() ? L"Pause\tSpace" : L"Play\tSpace", open);
-        add(menu, CmdMute, L"Mute\tM", open);
+        add(menu, CmdPlayPause, open && !video_->paused() ? L"Pause" : tr(L"Lecture", L"Play"), open);
+        add(menu, CmdMute, tr(L"Muet\tM", L"Mute\tM"), open);
         if (open) video_->appendTrackMenus(menu);  // Subtitles, and Audio track when there's a choice
     } else if (kind == Kind::Pdf) {
-        add(menu, CmdNextPage, L"Next page\tSpace");
-        add(menu, CmdPreviousPage, L"Previous page\tBackspace");
+        add(menu, CmdNextPage, tr(L"Page suivante\tSpace", L"Next page\tSpace"));
+        add(menu, CmdPreviousPage, tr(L"Page précédente\tBackspace", L"Previous page\tBackspace"));
         // The page layouts are right here, not in a submenu: switching between one page and
-        // spreads is the thing you do most while reading. The choice is remembered (Glance.ini).
+        // spreads is the thing you do most while reading. The choice is remembered (Photovisio.ini).
         separator(menu);
         const wchar_t* layouts[] = {L"Automatic layout", L"Single page", L"2 pages", L"2 pages with cover"};
         for (int i = 0; i < 4; ++i) {
@@ -1074,79 +1050,67 @@ void Viewer::showContextMenu(int x, int y) {
         zoomMenu();
     } else {
         if (hasPages()) {
-            add(menu, CmdNextPage, L"Next page\t]");
-            add(menu, CmdPreviousPage, L"Previous page\t[");
+            add(menu, CmdNextPage, tr(L"Page suivante\t]", L"Next page\t]"));
+            add(menu, CmdPreviousPage, tr(L"Page précédente\t[", L"Previous page\t["));
         }
         zoomMenu();
         HMENU autoZoom = CreatePopupMenu();
-        add(autoZoom, CmdEnlarge, L"Enlarge small images to fit", true, settings_.enlargeSmall);
-        submenu(menu, autoZoom, L"Auto zoom mode");
+        add(autoZoom, CmdEnlarge, tr(L"Agrandir les petites images", L"Enlarge small images to fit"), true, settings_.enlargeSmall);
+        submenu(menu, autoZoom, tr(L"Zoom automatique", L"Auto zoom mode"));
         HMENU transform = CreatePopupMenu();
-        add(transform, CmdRotateRight, L"Rotate right\tR", hasImage);
-        add(transform, CmdRotateLeft, L"Rotate left\tL", hasImage);
+        add(transform, CmdRotateRight, tr(L"Rotation à droite\tR", L"Rotate right\tR"), hasImage);
+        add(transform, CmdRotateLeft, tr(L"Rotation à gauche\tL", L"Rotate left\tL"), hasImage);
         separator(transform);
-        add(transform, CmdCrop, L"Crop to selection\tEnter", hasSelection_);
-        add(transform, CmdRevert, L"Revert all edits", edited_ || !adjustments_.isIdentity() || quarterTurns_ != 0);
-        submenu(menu, transform, L"Transform image");
-        HMENU lossless = CreatePopupMenu();
-        const bool canLossless = hasImage && !edited_;
-        add(lossless, CmdLosslessBase + 0, L"Rotate 90 degrees clockwise", canLossless);
-        add(lossless, CmdLosslessBase + 1, L"Rotate 90 degrees counter-clockwise", canLossless);
-        add(lossless, CmdLosslessBase + 2, L"Rotate 180 degrees", canLossless);
-        add(lossless, CmdLosslessBase + 3, L"Mirror horizontally", canLossless);
-        add(lossless, CmdLosslessBase + 4, L"Mirror vertically", canLossless);
-        submenu(menu, lossless, L"Lossless JPEG transformations");
-        add(menu, CmdAutoCorrect, L"Auto correction\tF5", hasImage, adjustments_.autoCorrect);
-        add(menu, CmdAdjustments, L"Adjustments...\tE", hasImage);
-        add(menu, CmdKeepAdjustments, L"Keep parameters\tF4", true, settings_.keepAdjustments);
-        add(menu, CmdSaveParameters, L"Save parameters to DB", hasFile && !adjustments_.isIdentity());
-        add(menu, CmdClearParameters, L"Clear parameters from DB",
+        add(transform, CmdCrop, tr(L"Recadrer la sélection\tEnter", L"Crop to selection\tEnter"), hasSelection_);
+        add(transform, CmdRevert, tr(L"Annuler les modifications", L"Revert all edits"), edited_ || !adjustments_.isIdentity() || quarterTurns_ != 0);
+        submenu(menu, transform, tr(L"Transformer l’image", L"Transform image"));
+        add(menu, CmdAutoCorrect, tr(L"Correction automatique\tF5", L"Auto correction\tF5"), hasImage, adjustments_.autoCorrect);
+        add(menu, CmdAdjustments, tr(L"Réglages...\tE", L"Adjustments...\tE"), hasImage);
+        add(menu, CmdKeepAdjustments, tr(L"Conserver les réglages\tF4", L"Keep parameters\tF4"), true, settings_.keepAdjustments);
+        add(menu, CmdSaveParameters, tr(L"Enregistrer les réglages", L"Save parameters to DB"), hasFile && !adjustments_.isIdentity());
+        add(menu, CmdClearParameters, tr(L"Effacer les réglages enregistrés", L"Clear parameters from DB"),
             hasFile && ParameterStore::load(*navigator_.current()).has_value());
     }
     separator(menu);
 
     // 3. The file itself.
-    add(menu, CmdOpen, L"Open...\tCtrl+O");
-    if (kind == Kind::Picture) add(menu, CmdSaveAs, L"Save processed image...\tCtrl+S", hasImage);
+    add(menu, CmdOpen, tr(L"Ouvrir...\tCtrl+O", L"Open...\tCtrl+O"));
+    if (kind == Kind::Picture) add(menu, CmdSaveAs, tr(L"Exporter une copie...\tCtrl+S", L"Export a copy...\tCtrl+S"), hasImage);
     if (kind == Kind::Pdf) add(menu, CmdSaveAs, L"Save page as image...\tCtrl+S", hasImage);
-    if (kind == Kind::Picture) add(menu, CmdPrint, L"Print image...\tCtrl+P", hasImage);
+    if (kind == Kind::Picture) add(menu, CmdPrint, tr(L"Imprimer l’image...\tCtrl+P", L"Print image...\tCtrl+P"), hasImage);
     if (kind == Kind::Pdf) add(menu, CmdPrint, L"Print page...\tCtrl+P", hasImage);
-    add(menu, CmdReload, L"Reload\tCtrl+R", hasFile && kind != Kind::Video);
-    add(menu, CmdReveal, L"Open containing folder in Explorer\tW", hasFile);
+    add(menu, CmdReload, tr(L"Recharger\tCtrl+R", L"Reload\tCtrl+R"), hasFile && kind != Kind::Video);
+    add(menu, CmdReveal, tr(L"Voir dans l’Explorateur Windows\tW", L"Open containing folder in Explorer\tW"), hasFile);
     HMENU date = CreatePopupMenu();
-    add(date, CmdDateNow, L"To now", hasFile);
-    if (kind == Kind::Picture) add(date, CmdDateTaken, L"To date taken (EXIF)", hasImage && current_->info.takenTime != 0);
-    submenu(menu, date, L"Set modification date");
-    if (kind == Kind::Picture) add(menu, CmdWallpaper, L"Set as desktop wallpaper", hasFile);
+    add(date, CmdDateNow, tr(L"Maintenant", L"To now"), hasFile);
+    if (kind == Kind::Picture) add(date, CmdDateTaken, tr(L"Date de prise de vue (EXIF)", L"To date taken (EXIF)"), hasImage && current_->info.takenTime != 0);
+    submenu(menu, date, tr(L"Modifier la date", L"Set modification date"));
+    if (kind == Kind::Picture) add(menu, CmdWallpaper, tr(L"Définir comme fond d’écran", L"Set as desktop wallpaper"), hasFile);
     separator(menu);
 
     // 4. Clipboard.
-    if (kind == Kind::Picture) add(menu, CmdCopy, L"Copy to clipboard\tCtrl+C", hasImage);
+    if (kind == Kind::Picture) add(menu, CmdCopy, tr(L"Copier\tCtrl+C", L"Copy to clipboard\tCtrl+C"), hasImage);
     if (kind == Kind::Pdf) add(menu, CmdCopy, L"Copy page to clipboard\tCtrl+C", hasImage);
-    if (kind == Kind::Picture) add(menu, CmdCopyOriginal, L"Copy original size image\tCtrl+X", hasImage);
-    add(menu, CmdCopyPath, L"Copy file path\tCtrl+Shift+C", hasFile);
-    add(menu, CmdPaste, L"Paste from clipboard\tCtrl+V",
+    if (kind == Kind::Picture) add(menu, CmdCopyOriginal, tr(L"Copier à la taille originale\tCtrl+X", L"Copy original size image\tCtrl+X"), hasImage);
+    add(menu, CmdCopyPath, tr(L"Copier le chemin\tCtrl+Shift+C", L"Copy file path\tCtrl+Shift+C"), hasFile);
+    add(menu, CmdPaste, tr(L"Coller\tCtrl+V", L"Paste from clipboard\tCtrl+V"),
         IsClipboardFormatAvailable(CF_HDROP) || IsClipboardFormatAvailable(CF_DIB));
     separator(menu);
 
     // 5. Display.
-    if (kind != Kind::Video) add(menu, CmdInfo, L"Show picture info (EXIF)\tF2", true, settings_.showInfo);
-    add(menu, CmdFilename, L"Show filename\tCtrl+F2", true, settings_.showFilename);
-    add(menu, CmdControls, L"Show controls\tCtrl+N", true, settings_.showControls);
-    if ((kind == Kind::Pdf || kind == Kind::Video) && thumbnailDllPresent()) {
-        add(menu, CmdPdfThumbnails, L"Show PDF and video thumbnails in Explorer", true, thumbnailsRegistered());
-    }
-    add(menu, CmdFullScreen, L"Full screen\tF11", true, fullScreen_);
+    if (kind != Kind::Video) add(menu, CmdInfo, tr(L"Informations (EXIF)\tF2", L"Show picture info (EXIF)\tF2"), true, settings_.showInfo);
+    add(menu, CmdFilename, tr(L"Afficher le nom du fichier\tCtrl+F2", L"Show filename\tCtrl+F2"), true, settings_.showFilename);
+    add(menu, CmdControls, tr(L"Afficher les commandes\tCtrl+N", L"Show controls\tCtrl+N"), true, settings_.showControls);
+    add(menu, CmdFullScreen, tr(L"Retour à l’explorateur\tF11", L"Back to browser\tF11"));
     separator(menu);
 
-    // 6. Glance.
-    add(menu, CmdRecycle, L"Move to Recycle Bin\tDel", hasFile);
+    // 6. Photovisio.
+    add(menu, CmdRecycle, tr(L"Mettre à la corbeille\tDel", L"Move to Recycle Bin\tDel"), hasFile);
     separator(menu);
-    add(menu, CmdSettings, L"Settings...");
-    add(menu, CmdFileTypes, L"Make Glance the default app...");
-    add(menu, CmdAbout, L"About Glance...");
+    add(menu, CmdFileTypes, tr(L"Applications par défaut...", L"Make Photovisio the default app..."));
+    add(menu, CmdAbout, tr(L"À propos de Photovisio...", L"About Photovisio..."));
     separator(menu);
-    add(menu, CmdExit, settings_.escapeCloses ? L"Exit\tEsc" : L"Exit");
+    add(menu, CmdExit, settings_.escapeCloses ? tr(L"Quitter\tEsc", L"Exit\tEsc") : tr(L"Quitter", L"Exit"));
 
     int chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, hwnd_, nullptr);
     DestroyMenu(menu);  // destroys the submenus too
@@ -1168,10 +1132,6 @@ void Viewer::command(int id) {
         settings_.slideshowSeconds = kSlideshowChoices[id - CmdIntervalBase];
         settings_.save();
         applySettings();
-        return;
-    }
-    if (id >= CmdLosslessBase && id < CmdLosslessBase + 5) {
-        losslessTransform(id - CmdLosslessBase);
         return;
     }
     if (id >= CmdPdfLayoutBase && id < CmdPdfLayoutBase + 4) {
@@ -1201,30 +1161,12 @@ void Viewer::command(int id) {
         settings_.save();
         if (!settings_.showControls) barVisible_ = false;
         break;
-    case CmdPdfThumbnails: {
-        // Explorer only uses thumbnail handlers registered for all users, so this needs the
-        // administrator prompt. Cancelling it changes nothing.
-        const bool on = !thumbnailsRegistered();
-        if (!runRegsvr32(hwnd_, !on)) {
-            if (GetLastError() != ERROR_CANCELLED) {
-                MessageBoxW(hwnd_, L"Windows didn't accept the change to thumbnails.", L"Glance", MB_OK | MB_ICONWARNING);
-            }
-            break;
-        }
-        MessageBoxW(hwnd_,
-                    on ? L"Explorer will now show the first page of each PDF, and a frame of each video Glance "
-                         L"plays, as its thumbnail (in views with medium or larger icons). Press F5 in a folder "
-                         L"that's already open."
-                       : L"Explorer will no longer use Glance's thumbnails; videos are back to Windows' own.",
-                    L"Glance", MB_OK | MB_ICONINFORMATION);
-        break;
-    }
     case CmdFileTypes: {
-        // Registers Glance's file types (for this copy, if another copy or version registered
-        // them), then opens Default apps at Glance's page: Windows won't let an app make itself
+        // Registers Photovisio's file types (for this copy, if another copy or version registered
+        // them), then opens Default apps at Photovisio's page: Windows won't let an app make itself
         // the default, so you choose there.
         if (!FileTypes::registered() && !registerFileTypes()) {
-            MessageBoxW(hwnd_, L"Windows didn't accept Glance's file types.", L"Glance", MB_OK | MB_ICONWARNING);
+            MessageBoxW(hwnd_, tr(L"Impossible d’enregistrer les associations.", L"Windows didn't accept Photovisio's file types."), L"Photovisio", MB_OK | MB_ICONWARNING);
             break;
         }
         FileTypes::openDefaultApps();
@@ -1260,11 +1202,6 @@ void Viewer::command(int id) {
         frame_ = 0;
         arrival_ = 1;
         showCurrent();
-        break;
-    case CmdLoop:
-        settings_.loop = !settings_.loop;
-        settings_.save();
-        applySettings();
         break;
     case CmdDescending:
         settings_.descending = !settings_.descending;
@@ -1322,33 +1259,9 @@ void Viewer::command(int id) {
         break;
     case CmdFullScreen: setFullScreen(!fullScreen_); break;
     case CmdRecycle:
-        if (showingVideo_ && video_) video_->close();  // mpv lets go of the file first
         moveToRecycleBin();
         break;
-    case CmdSettings:
-        SettingsDialog::show(hwnd_, &settings_, [this] { applySettings(); }, [this] {
-            const std::wstring* path = navigator_.current();
-            return path ? *path : std::wstring();
-        });
-        break;
-    case CmdAbout: {
-        // With Glance's own icon. What's included depends on the DLLs beside Glance.exe.
-        std::wstring text = L"Glance " GLANCE_VERSION_TEXT L"\n"
-                            L"Fast picture, PDF and video viewer.\n\n"
-                            L"Free software under the GNU General Public License, version 3.\n";
-        if (Pdf::available()) text += L"PDFs are read by PDFium (BSD licence).\n";
-        if (Video::available()) text += L"Videos are played by libmpv and FFmpeg (GPL).\n";
-        text += L"\nhttps://github.com/wards999/Glance";
-        MSGBOXPARAMSW box{sizeof(box)};
-        box.hwndOwner = hwnd_;
-        box.hInstance = GetModuleHandleW(nullptr);
-        box.lpszText = text.c_str();
-        box.lpszCaption = L"About Glance";
-        box.dwStyle = MB_OK | MB_USERICON;
-        box.lpszIcon = MAKEINTRESOURCEW(1);
-        MessageBoxIndirectW(&box);
-        break;
-    }
+    case CmdAbout: showPhotovisioAbout(hwnd_); break;
     case CmdExit: DestroyWindow(hwnd_); break;
     }
 }
@@ -1400,25 +1313,26 @@ void Viewer::applySettings() {
 void Viewer::setSlideshow(bool on) {
     if (on && navigator_.count() < 2 && !showingPdf()) return;
     slideshow_ = on;
+    if (video_) video_->setSlideshow(on);
+    if (!showingVideo_ && barVisible_) render();
     if (on) SetTimer(hwnd_, kSlideshowTimer, UINT(settings_.slideshowSeconds) * 1000, nullptr);
     else KillTimer(hwnd_, kSlideshowTimer);
 }
 
 bool Viewer::openDialog() {
     wchar_t buffer[32768] = L"";
-    // Everything Glance can open: pictures WIC decodes, plus PDFs and videos when they're there.
+    // Everything Photovisio can open: pictures WIC decodes, plus PDFs and videos when they're there.
     std::vector<std::wstring> sorted;
     for (const std::wstring& extension : supportedExtensions(true, true, true)) sorted.push_back(extension);
     std::sort(sorted.begin(), sorted.end());
     std::wstring patterns;
     for (const std::wstring& extension : sorted) patterns += (patterns.empty() ? L"*." : L";*.") + extension;
-    const wchar_t* name = Video::available() ? (Pdf::available() ? L"Pictures, PDFs and videos" : L"Pictures and videos")
-                                             : (Pdf::available() ? L"Pictures and PDFs" : L"Pictures");
+    const wchar_t* name = Video::available() ? tr(L"Photos et vidéos", L"Pictures and videos") : tr(L"Photos", L"Pictures");
     std::wstring filter = name;
     filter.push_back(L'\0');
     filter += patterns;
     filter.push_back(L'\0');
-    filter += L"All files";
+    filter += tr(L"Tous les fichiers", L"All files");
     filter.push_back(L'\0');
     filter += L"*.*";
     filter.push_back(L'\0');
@@ -1528,7 +1442,7 @@ void Viewer::printImage() {
         info.bmiHeader.biPlanes = 1;
         info.bmiHeader.biBitCount = 32;
         info.bmiHeader.biCompression = BI_RGB;
-        const std::wstring name = navigator_.current() ? fileName(*navigator_.current()) : L"Glance";
+        const std::wstring name = navigator_.current() ? fileName(*navigator_.current()) : L"Photovisio";
         DOCINFOW document{sizeof(document)};
         document.lpszDocName = name.c_str();
         if (StartDocW(dc, &document) > 0) {
@@ -1602,7 +1516,7 @@ void Viewer::pasteFromClipboard() {
         // folder so navigation doesn't wander into other temporary files.
         wchar_t temp[MAX_PATH];
         GetTempPathW(MAX_PATH, temp);
-        const std::wstring folder = std::wstring(temp) + L"Glance Pasted " + std::to_wstring(GetTickCount64());
+        const std::wstring folder = std::wstring(temp) + L"Photovisio Pasted " + std::to_wstring(GetTickCount64());
         CreateDirectoryW(folder.c_str(), nullptr);
         const std::wstring path = folder + L"\\Pasted image.png";
         if (Editing::save(*pasted, path, GUID_ContainerFormatPng, 100, L"")) files.push_back(path);
@@ -1611,6 +1525,7 @@ void Viewer::pasteFromClipboard() {
 }
 
 void Viewer::setModificationDate(bool toDateTaken) {
+    changed_ = true;
     const std::wstring* path = navigator_.current();
     if (!path) return;
     FILETIME time{};
@@ -1624,7 +1539,7 @@ void Viewer::setModificationDate(bool toDateTaken) {
     HANDLE file = CreateFileW(path->c_str(), FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                               nullptr, OPEN_EXISTING, 0, nullptr);
     if (file == INVALID_HANDLE_VALUE) {
-        MessageBoxW(hwnd_, L"The file's date couldn't be changed.", L"Glance", MB_OK | MB_ICONWARNING);
+        MessageBoxW(hwnd_, tr(L"Impossible de modifier la date.", L"The file's date couldn't be changed."), L"Photovisio", MB_OK | MB_ICONWARNING);
         return;
     }
     SetFileTime(file, nullptr, nullptr, &time);
@@ -1758,11 +1673,8 @@ void Viewer::mouseActivity(POINT point) {
     viewSize(width, height);
     const double scale = GetDpiForWindow(hwnd_) / 96.0;
     if (showingVideo_) {
-        // A video's controls appear when the mouse moves near the bottom, as over pictures (and
-        // stay while it's on them, paused or scrubbing; see syncVideoControls); the info shows
-        // while the mouse is in the top-left corner.
         if (settings_.infoInCorner && !dragging_) cornerInfo_ = point.x < 160 * scale && point.y < 120 * scale;
-        barVisible_ = settings_.showControls && !dragging_ && point.y > height - 110 * scale;
+        barVisible_ = settings_.showControls && !dragging_ && point.y >= height - (barVisible_ ? MediaBar::height : MediaBar::reveal) * scale;
         syncVideoControls();
         SetTimer(hwnd_, kIdleTimer, kIdleDelayMs, nullptr);
         return;
@@ -1778,7 +1690,7 @@ void Viewer::mouseActivity(POINT point) {
             changed = true;
         }
     }
-    const bool nearBottom = settings_.showControls && current_ && !endPage_ && !dragging_ && point.y > height - 110 * scale;
+    const bool nearBottom = settings_.showControls && current_ && !endPage_ && !dragging_ && point.y >= height - (barVisible_ ? MediaBar::height : MediaBar::reveal) * scale;
     const int hover = barVisible_ ? controlBarHit(point) : -1;
     if (nearBottom != barVisible_ || hover != barHover_) {
         barVisible_ = nearBottom || hover >= 0;
@@ -1787,6 +1699,13 @@ void Viewer::mouseActivity(POINT point) {
     }
     if (changed) render();
     SetTimer(hwnd_, kIdleTimer, kIdleDelayMs, nullptr);
+}
+
+bool Viewer::overPhotoBar(POINT p) const {
+    RECT client{};
+    GetClientRect(hwnd_, &client);
+    const MediaBar bar(client.right, client.bottom, GetDpiForWindow(hwnd_));
+    return barVisible_ && PtInRect(&bar.bounds, p);
 }
 
 int Viewer::controlBarHit(POINT point) const {
@@ -1809,56 +1728,52 @@ void Viewer::drawControlBar() {
     const bool pdf = showingPdf();
     auto tip = [&](int command) -> const wchar_t* {
         switch (command) {
-        case CmdPreviousFile: return pdf ? L"Previous file (Ctrl+Page Up)" : L"Previous file (Page Up)";
-        case CmdNextFile: return pdf ? L"Next file (Ctrl+Page Down)" : L"Next file (Page Down)";
-        case CmdPrevious: return L"Previous page (Page Up)";
-        case CmdNext: return L"Next page (Page Down)";
-        case CmdRotateLeft: return L"Rotate left (L)";
-        case CmdRotateRight: return L"Rotate right (R)";
-        case CmdZoomOut: return L"Zoom out (-)";
-        case CmdZoomIn: return L"Zoom in (+)";
-        case CmdFit: return L"Fit to window (0)";
-        case CmdActual: return L"Actual size (1)";
-        case CmdInfo: return L"Picture info (F2)";
-        case CmdAdjustments: return L"Adjustments (E)";
-        case CmdSlideshow: return slideshow_ ? L"Stop slideshow (S)" : L"Start slideshow (S)";
-        case CmdFullScreen: return fullScreen_ ? L"Leave full screen (F11)" : L"Full screen (F11)";
+        case CmdPreviousFile: return pdf ? tr(L"Fichier précédent (Ctrl+Page Up)", L"Previous file (Ctrl+Page Up)") : tr(L"Fichier précédent (Page Up)", L"Previous file (Page Up)");
+        case CmdNextFile: return pdf ? tr(L"Fichier suivant (Ctrl+Page Down)", L"Next file (Ctrl+Page Down)") : tr(L"Fichier suivant (Page Down)", L"Next file (Page Down)");
+        case CmdPrevious: return tr(L"Page précédente (Page Up)", L"Previous page (Page Up)");
+        case CmdNext: return tr(L"Page suivante (Page Down)", L"Next page (Page Down)");
+        case CmdRotateLeft: return tr(L"Rotation à gauche (L)", L"Rotate left (L)");
+        case CmdRotateRight: return tr(L"Rotation à droite (R)", L"Rotate right (R)");
+        case CmdZoomOut: return tr(L"Zoom arrière (-)", L"Zoom out (-)");
+        case CmdZoomIn: return tr(L"Zoom avant (+)", L"Zoom in (+)");
+        case CmdFit: return tr(L"Adapter à l’écran (0)", L"Fit to window (0)");
+        case CmdActual: return tr(L"Taille réelle (1)", L"Actual size (1)");
+        case CmdInfo: return tr(L"Informations (F2)", L"Picture info (F2)");
+        case CmdAdjustments: return tr(L"Réglages (E)", L"Adjustments (E)");
+        case CmdSlideshow: return slideshow_ ? tr(L"Arrêter le diaporama (S)", L"Stop slideshow (S)") : tr(L"Démarrer le diaporama (S)", L"Start slideshow (S)");
+        case CmdFullScreen: return fullScreen_ ? tr(L"Retour à l’explorateur (F11)", L"Back to browser (F11)") : L"Full screen (F11)";
         default: return nullptr;
         }
     };
-    // Previous and next file look the same everywhere (|< >|, as on the video bar); in a PDF,
-    // page arrows go between them.
-    std::vector<Button> buttons = {
-        {CmdPreviousFile, L"\xE892", false}, {CmdNextFile, L"\xE893", false}, {CmdRotateLeft, L"\xE7A7", false},
-        {CmdRotateRight, L"\xE7A6", false}, {CmdZoomOut, L"\xE71F", false},   {CmdZoomIn, L"\xE8A3", false},
-        {CmdFit, L"\xE9A6", false},       {CmdActual, L"1:1", true},         {CmdInfo, L"\xE946", false},
-        {CmdAdjustments, L"\xE9E9", false}, {CmdSlideshow, L"\xE768", false}, {CmdFullScreen, L"\xE740", false},
+    const Button buttons[] = {
+        {CmdPreviousFile, L"\xE892"}, {CmdNextFile, L"\xE893"}, {CmdSlideshow, L""},
+        {CmdRotateLeft, L"\xE7A7"}, {CmdRotateRight, L"\xE7A6"}, {CmdZoomOut, L"\xE71F"},
+        {CmdZoomIn, L"\xE8A3"}, {CmdFit, L"\xE9A6"}, {CmdActual, L"1:1", true},
+        {CmdAdjustments, L"\xE9E9"}, {CmdInfo, L"\xE946"}, {CmdFullScreen, L"\xE740"},
     };
-    if (showingPdf()) {
-        buttons.insert(buttons.begin() + 1, {Button{CmdPrevious, L"\xE76B", false}, Button{CmdNext, L"\xE76C", false}});
-    }
     double width, height;
     viewSize(width, height);
     const float scale = GetDpiForWindow(hwnd_) / 96.0f;
-    const float size = 40 * scale, gap = 4 * scale, pad = 8 * scale;
-    const float barWidth = std::size(buttons) * size + (std::size(buttons) - 1) * gap + pad * 2;
-    const float left = static_cast<float>(width - barWidth) / 2;
-    const float top = static_cast<float>(height) - 20 * scale - size - pad * 2;
-    const D2D1_ROUNDED_RECT bar{{left, top, left + barWidth, top + size + pad * 2}, 10 * scale, 10 * scale};
-    context_->FillRoundedRectangle(&bar, overlayBrush_.get());
-
+    MediaBar bar(int(width), int(height), GetDpiForWindow(hwnd_));
+    const float top = float(bar.bounds.top);
+    auto color = overlayBrush_->GetColor();
+    overlayBrush_->SetColor(D2D1::ColorF(0.07f, 0.07f, 0.08f, 0.92f));
+    context_->FillRectangle(D2D1::RectF(0, top, float(width), float(height)), overlayBrush_.get());
+    overlayBrush_->SetColor(color);
     barButtons_.clear();
     for (size_t i = 0; i < std::size(buttons); ++i) {
-        const float x = left + pad + i * (size + gap);
-        const D2D1_RECT_F rect{x, top + pad, x + size, top + pad + size};
+        RECT b = bar.photo(int(i));
+        const D2D1_RECT_F rect{float(b.left), top, float(b.right), float(b.bottom)};
         barButtons_.push_back(BarButton{buttons[i].command, buttons[i].glyph, buttons[i].text, rect});
         if (static_cast<int>(i) == barHover_) {
             const D2D1_ROUNDED_RECT highlight{rect, 6 * scale, 6 * scale};
             context_->FillRoundedRectangle(&highlight, overlayBrush_.get());
         }
-        // The slideshow and full screen buttons show what pressing them does now.
+        if (buttons[i].command == CmdSlideshow) {
+            MediaBar::screen(context_.get(), rect, brush_.get(), slideshow_);
+            continue;
+        }
         const wchar_t* glyph = buttons[i].glyph;
-        if (buttons[i].command == CmdSlideshow && slideshow_) glyph = L"\xE769";      // pause
         if (buttons[i].command == CmdFullScreen && fullScreen_) glyph = L"\xE73F";    // back to window
         IDWriteTextFormat* format = buttons[i].text ? textFormat_.get() : iconFormat_.get();
         if (buttons[i].text) {
@@ -1899,6 +1814,10 @@ void Viewer::moveToRecycleBin() {
     const std::wstring* path = navigator_.current();
     if (!path) return;
     const std::wstring file = *path;
+    auto question = std::wstring(tr(L"Supprimer ce fichier ? Sans corbeille, la suppression sera définitive.\n\n",
+                                     L"Delete this file? Without a recycle bin, deletion is permanent.\n\n")) + file;
+    if (MessageBoxW(hwnd_, question.c_str(), L"Photovisio", MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2) != IDYES) return;
+    if (showingVideo_ && video_) video_->close();
     // Recycle Bin, so it's recoverable; the file list must end with two nulls. A file that can't
     // go there (a network share, or bigger than the bin) would be deleted for good without asking,
     // so FOF_WANTNUKEWARNING makes Windows ask first in that case only.
@@ -1909,10 +1828,15 @@ void Viewer::moveToRecycleBin() {
     operation.wFunc = FO_DELETE;
     operation.pFrom = from.c_str();
     operation.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_WANTNUKEWARNING | FOF_SILENT;
-    if (SHFileOperationW(&operation) != 0 || operation.fAnyOperationsAborted) return;
+    if (SHFileOperationW(&operation) != 0 || operation.fAnyOperationsAborted) {
+        if (showingVideo_) showCurrent();
+        return;
+    }
+    changed_ = true;
     pipeline_->invalidate(file);
     forgetGpu(file);
     navigator_.removeCurrent();
+    if (!navigator_.current()) { back(); return; }
     frame_ = 0;
     showCurrent();
 }
@@ -2019,6 +1943,7 @@ void Viewer::saveAs() {
     const size_t dot = name.find_last_of(L'.');
     if (dot != std::wstring::npos) name.resize(dot);
     if (pdf) name += L" - page " + std::to_wstring(current_->info.pdfFirstPage);
+    name += tr(L" - copie", L" - copy");
     wchar_t file[MAX_PATH * 4] = L"";
     wcsncpy_s(file, name.c_str(), _TRUNCATE);
 
@@ -2036,9 +1961,15 @@ void Viewer::saveAs() {
     ofn.nMaxFile = static_cast<DWORD>(std::size(file));
     ofn.lpstrInitialDir = folder.c_str();
     ofn.lpstrDefExt = extensions[filter - 1];
-    ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_EXPLORER;
+    ofn.lpstrTitle = tr(L"Exporter une copie", L"Export a copy");
+    ofn.Flags = OFN_PATHMUSTEXIST | OFN_EXPLORER;
     if (!GetSaveFileNameW(&ofn)) return;
     const std::wstring target = file;
+    if (samePath(target, source) || GetFileAttributesW(target.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        MessageBoxW(hwnd_, tr(L"Choisissez un nouveau nom. Aucun fichier ne sera remplacé.",
+                              L"Choose a new name. Existing files are protected."), L"Photovisio", MB_ICONINFORMATION);
+        return;
+    }
     const int format = static_cast<int>(std::clamp<DWORD>(ofn.nFilterIndex, 1, 4)) - 1;
 
     SetCursor(LoadCursorW(nullptr, IDC_WAIT));
@@ -2046,46 +1977,19 @@ void Viewer::saveAs() {
     if (upright && !adjustments_.isIdentity()) {
         auto adjusted = applyAdjustmentsForSaving(*upright);
         if (!adjusted) {
-            MessageBoxW(hwnd_, L"This image is too large to save with adjustments applied.", L"Glance", MB_OK | MB_ICONWARNING);
+            MessageBoxW(hwnd_, tr(L"Image trop grande pour enregistrer les réglages.", L"This image is too large to save with adjustments applied."), L"Photovisio", MB_OK | MB_ICONWARNING);
             return;
         }
         upright = adjusted;
     }
     if (!upright || !Editing::save(*upright, target, containers[format], settings_.saveQuality, pdf ? std::wstring() : source)) {
-        MessageBoxW(hwnd_, L"The image couldn't be saved there.", L"Glance", MB_OK | MB_ICONWARNING);
+        MessageBoxW(hwnd_, tr(L"Impossible d’enregistrer cette image ici.", L"The image couldn't be saved there."), L"Photovisio", MB_OK | MB_ICONWARNING);
         return;
     }
-    if (samePath(target, source)) {
-        // The edits are in the file now; show it fresh.
-        edited_.reset();
-        setAdjustments(Adjustments{});
-        AdjustmentsDialog::update(adjustments_);
-        reload();
-    } else if (samePath(Navigator::folderOf(target), folder)) {
+    changed_ = true;
+    if (samePath(Navigator::folderOf(target), folder)) {
         scanFolder(folder, source);  // so the new file is in the folder listing
     }
-}
-
-void Viewer::losslessTransform(int which) {
-    if (!current_ || current_->info.isPdf || edited_) return;
-    const D2D1_MATRIX_3X2_F transforms[] = {
-        matrix(0, 1, -1, 0),   // 90° clockwise
-        matrix(0, -1, 1, 0),   // 90° counter-clockwise
-        matrix(-1, 0, 0, -1),  // 180°
-        matrix(-1, 0, 0, 1),   // mirror horizontally
-        matrix(1, 0, 0, -1),   // mirror vertically
-    };
-    const std::wstring file = current_->info.path;
-    const int orientation = Editing::composeOrientation(current_->info.orientation, transforms[which]);
-    if (!Editing::rewriteOrientation(file, orientation)) {
-        MessageBoxW(hwnd_,
-                    L"This file has no orientation tag that can be changed in place, so it can't be turned "
-                    L"losslessly.\n\nUse Rotate (R / L) and then Save processed image instead.",
-                    L"Glance", MB_OK | MB_ICONINFORMATION);
-        return;
-    }
-    quarterTurns_ = 0;
-    reload();
 }
 
 // MARK: - Opening and navigation
@@ -2107,6 +2011,7 @@ bool Viewer::showingPdf() const {
 
 void Viewer::open(const std::vector<std::wstring>& paths) {
     if (paths.empty()) return;
+    for (const auto& path : paths) if (Navigator::extensionOf(path) == L"pdf") return;
     frame_ = 0;
     DWORD attributes = GetFileAttributesW(paths[0].c_str());
     if (paths.size() == 1 && attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY)) {
@@ -2221,7 +2126,6 @@ void Viewer::showEndPage(int side) {
 
 void Viewer::goToFile(int delta) {
     if (!navigator_.move(delta)) {
-        MessageBeep(MB_OK);
         return;
     }
     frame_ = 0;
@@ -2283,7 +2187,7 @@ void Viewer::showCurrent() {
     }
     if (!pdfPath_.empty() && !samePath(*path, pdfPath_)) {
         // Moved on from a PDF (to a movie too): it forgets where you were, and opens at its start
-        // next time. A place is kept only when Glance closes on a PDF.
+        // next time. A place is kept only when Photovisio closes on a PDF.
         PdfPlaces::save(pdfPath_, PdfPlaces::Place{});
         pdfPath_.clear();
         pdfScreens_ = 0;
@@ -2555,12 +2459,12 @@ void Viewer::showVideo(const std::wstring& path) {
         // libmpv-2.dll couldn't be loaded: say so rather than showing nothing.
         showingVideo_ = false;
         render();
-        SetWindowTextW(hwnd_, (fileName(path) + L"  -  can't play videos (libmpv-2.dll is missing or damaged)  -  Glance").c_str());
+        showNotice(tr(L"Lecture impossible. Vérifiez libmpv-2.dll.", L"Playback failed. Check libmpv-2.dll."));
         return;
     }
     if (settings_.videoAutoplay && !playNow) SetTimer(hwnd_, kVideoPlayTimer, kVideoPlayDelayMs, nullptr);
     SetTimer(hwnd_, kVideoTickTimer, 250, nullptr);
-    SetFocus(hwnd_);  // keys stay with Glance, not mpv's window
+    SetFocus(hwnd_);  // keys stay with Photovisio, not mpv's window
     syncVideoControls();  // the file name box, for this file
     render();
     updateTitle();
@@ -2578,8 +2482,9 @@ void Viewer::leaveVideo() {
 
 void Viewer::syncVideoControls() {
     if (!showingVideo_ || !video_) return;
-    const bool busy = video_->scrubbing() || video_->paused() || video_->overControls(lastMouse_);
+    const bool busy = video_->scrubbing();
     video_->setFullScreen(fullScreen_);
+    video_->setSlideshow(slideshow_);
     video_->setControlsVisible(settings_.showControls && (barVisible_ || busy));
     // The file name, as over pictures: the video window covers what render() draws.
     std::wstring label;
@@ -2594,7 +2499,7 @@ void Viewer::syncVideoControls() {
 bool Viewer::videoKey(WPARAM key, bool control, bool shift) {
     if (!video_) return false;
     switch (key) {
-    case VK_SPACE: video_->togglePause(); break;
+    case VK_SPACE: go(1); break;
     // Arrows move through the video; Page Up/Down, Backspace and the wheel still change file.
     // Shift steps one frame at a time (held, it keeps stepping); Ctrl+Shift jumps 30 seconds.
     case VK_LEFT:
@@ -3080,14 +2985,14 @@ std::wstring Viewer::overlayText() const {
                  double(info.width) * info.height / 1e6);
         text += line;
         text += L"\n" + std::wstring(size) + (info.format.empty() ? L"" : L"  ·  " + info.format);
-        if (!info.taken.empty()) text += L"\nTaken   " + info.taken;
-        if (!info.camera.empty()) text += L"\nCamera  " + info.camera;
-        if (!info.lens.empty()) text += L"\nLens    " + info.lens;
+        if (!info.taken.empty()) text += tr(L"\nDate     ", L"\nTaken   ") + info.taken;
+        if (!info.camera.empty()) text += tr(L"\nAppareil ", L"\nCamera  ") + info.camera;
+        if (!info.lens.empty()) text += tr(L"\nObjectif ", L"\nLens    ") + info.lens;
         if (!info.exposure.empty()) text += L"\n" + info.exposure;
     }
     swprintf(line, 200, L"\nZoom    %d%%", static_cast<int>(std::lround(zoom_ * 100)));
     text += line;
-    if (edited_ || !adjustments_.isIdentity()) text += L"  ·  edited";
+    if (edited_ || !adjustments_.isIdentity()) text += tr(L"  ·  modifiée", L"  ·  edited");
     return text;
 }
 
@@ -3111,7 +3016,7 @@ void Viewer::drawBusyNote() {
     if (!ensureText()) return;
     const std::wstring text = showingPdf()
         ? L"Rendering screen " + std::to_wstring(frame_ + 1) + L" of " + std::to_wstring(pdfScreens_) + L"…   Space skips ahead"
-        : std::wstring(L"Loading…");
+        : std::wstring(tr(L"Chargement…", L"Loading…"));
     const float scale = GetDpiForWindow(hwnd_) / 96.0f;
     ComPtr<IDWriteTextLayout> layout;
     if (FAILED(dwrite_->CreateTextLayout(text.c_str(), static_cast<UINT32>(text.size()), textFormat_.get(), 800.0f * scale,

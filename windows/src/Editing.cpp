@@ -136,27 +136,20 @@ int composeOrientation(int current, const D2D1_MATRIX_3X2_F& transform) {
     return current;
 }
 
-bool rewriteOrientation(const std::wstring& path, int orientation) {
-    auto wic = factory();
-    if (!wic) return false;
-    ComPtr<IWICBitmapDecoder> decoder;
-    ComPtr<IWICBitmapFrameDecode> frame;
-    ComPtr<IWICFastMetadataEncoder> encoder;
-    ComPtr<IWICMetadataQueryWriter> writer;
-    // The fast metadata encoder edits the tags in the file itself; the image data isn't touched.
-    return SUCCEEDED(wic->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ | GENERIC_WRITE,
-                                                    WICDecodeMetadataCacheOnDemand, decoder.put())) &&
-           SUCCEEDED(decoder->GetFrame(0, frame.put())) &&
-           SUCCEEDED(wic->CreateFastMetadataEncoderFromFrameDecode(frame.get(), encoder.put())) &&
-           SUCCEEDED(encoder->GetMetadataQueryWriter(writer.put())) && setOrientation(writer.get(), orientation) &&
-           SUCCEEDED(encoder->Commit());
-}
-
 bool save(const Decoded& upright, const std::wstring& path, const GUID& container, int quality,
           const std::wstring& metadataFrom) {
     auto wic = factory();
     if (!wic || !upright.pixels) return false;
-    const std::wstring temporary = path + L".glance-saving";
+    // Never open the requested output for writing. Publish only to a new name, even
+    // when the destination is an alias of the original or appears during encoding.
+    GUID id{};
+    wchar_t suffix[40]{};
+    if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES || FAILED(CoCreateGuid(&id)) ||
+        !StringFromGUID2(id, suffix, 40)) return false;
+    const auto temporary = path.substr(0, path.find_last_of(L"\\/") + 1) + L".pv-" + suffix;
+    HANDLE reserved = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (reserved == INVALID_HANDLE_VALUE) return false;
+    CloseHandle(reserved);
     bool ok = false;
     {
         ComPtr<IWICStream> stream;
@@ -213,11 +206,9 @@ bool save(const Decoded& upright, const std::wstring& path, const GUID& containe
              SUCCEEDED(frame->WriteSource(bitmap.get(), nullptr)) && SUCCEEDED(frame->Commit()) &&
              SUCCEEDED(encoder->Commit());
     }  // closes the new file and the source before swapping them
-    if (!ok) {
-        DeleteFileW(temporary.c_str());
-        return false;
-    }
-    return MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED) != 0;
+    if (ok && MoveFileW(temporary.c_str(), path.c_str())) return true;
+    DeleteFileW(temporary.c_str());
+    return false;
 }
 
 }  // namespace Editing

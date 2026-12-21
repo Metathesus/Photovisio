@@ -9,22 +9,22 @@
 
 namespace {
 
-constexpr wchar_t kSection[] = L"Glance";
+constexpr wchar_t kSection[] = L"Photovisio";
 
-std::wstring settingsPath(bool) { return dataFile(L"Glance.ini"); }
+std::wstring settingsPath(bool) { return dataFile(L"Photovisio.ini"); }
 
 std::wstring appDataFolder() {
     PWSTR appData = nullptr;
     std::wstring path;
     if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &appData))) {
-        path = std::wstring(appData) + L"\\Glance";
+        path = std::wstring(appData) + L"\\Photovisio";
         CoTaskMemFree(appData);
     }
     return path;
 }
 
-/// Decided once: beside Glance.exe when Glance can write there, else %APPDATA%\Glance. Files an
-/// older Glance left in %APPDATA%\Glance move across the first time.
+/// Decided once: beside Photovisio.exe when Photovisio can write there, else %APPDATA%\Photovisio. Files an
+/// older Photovisio left in %APPDATA%\Photovisio move across the first time.
 const std::wstring& dataFolder() {
     static const std::wstring folder = [] {
         wchar_t exe[MAX_PATH * 4];
@@ -32,7 +32,7 @@ const std::wstring& dataFolder() {
         std::wstring beside(exe, length);
         beside.resize(beside.find_last_of(L"\\/"));
         const std::wstring appData = appDataFolder();
-        HANDLE probe = CreateFileW((beside + L"\\Glance.write-test").c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+        HANDLE probe = CreateFileW((beside + L"\\Photovisio.write-test").c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
                                    FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
         if (probe == INVALID_HANDLE_VALUE) {
             if (!appData.empty()) CreateDirectoryW(appData.c_str(), nullptr);
@@ -40,7 +40,7 @@ const std::wstring& dataFolder() {
         }
         CloseHandle(probe);
         if (!appData.empty()) {
-            for (const wchar_t* name : {L"Glance.ini", L"Parameters.ini", L"Pages.ini"}) {
+            for (const wchar_t* name : {L"Photovisio.ini", L"Parameters.ini", L"Pages.ini"}) {
                 const std::wstring from = appData + L"\\" + name, to = beside + L"\\" + name;
                 if (GetFileAttributesW(to.c_str()) == INVALID_FILE_ATTRIBUTES) {
                     MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_COPY_ALLOWED);
@@ -83,11 +83,11 @@ Settings Settings::load() {
 
     s.sortOrder = static_cast<SortOrder>(std::clamp(number(L"SortOrder", 0), 0, 4));
     s.descending = flag(L"Descending", s.descending);
-    s.loop = flag(L"Loop", s.loop);
+    s.loop = false;
     s.wheelNavigates = flag(L"WheelNavigates", s.wheelNavigates);
-    s.escapeCloses = flag(L"EscapeCloses", s.escapeCloses);
+    s.escapeCloses = false;
     s.slideshowSeconds = std::clamp(number(L"SlideshowSeconds", s.slideshowSeconds), 1, 300);
-    // OpenIn replaced StartFullScreen (on/off); an older Glance.ini still says which it was.
+    // OpenIn replaced StartFullScreen (on/off); an older Photovisio.ini still says which it was.
     const int before = values.count(L"StartFullScreen") ? (flag(L"StartFullScreen", false) ? 0 : 1) : s.openIn;
     s.openIn = std::clamp(number(L"OpenIn", before), 0, 2);
     s.wasFullScreen = flag(L"WasFullScreen", s.wasFullScreen);
@@ -106,13 +106,13 @@ Settings Settings::load() {
     s.pdfLayout = std::clamp(number(L"PdfLayout", s.pdfLayout), 0, 3);
     s.pdfRightToLeft = flag(L"PdfRightToLeft", s.pdfRightToLeft);
     s.includePictures = flag(L"IncludePictures", s.includePictures);
-    // Until it's saved, an older Glance.ini's PdfNavigation says: on unless it skipped PDFs (2).
-    s.includePdfs = flag(L"IncludePdfs", number(L"PdfNavigation", 0) != 2);
+    // Until it's saved, an older Photovisio.ini's PdfNavigation says: on unless it skipped PDFs (2).
+    s.includePdfs = false;
     s.rememberPdfZoom = flag(L"RememberPdfZoom", s.rememberPdfZoom);
     s.includeVideos = flag(L"IncludeVideos", s.includeVideos);
     s.videoAutoplay = flag(L"VideoAutoplay", s.videoAutoplay);
     s.videoPreviews = flag(L"VideoPreviews", s.videoPreviews);
-    s.videoLoopShort = flag(L"VideoLoopShort", s.videoLoopShort);
+    s.videoLoopShort = false;
     s.subtitleMode = std::clamp(number(L"SubtitleMode", s.subtitleMode), 0, 1);
     s.subtitleLanguage = std::max(0, number(L"SubtitleLanguage", s.subtitleLanguage));
     s.videoVolume = std::clamp(number(L"VideoVolume", s.videoVolume), 0, 100);

@@ -13,6 +13,7 @@
 #include <dxgi1_2.h>
 
 #include <future>
+#include <functional>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -44,6 +45,18 @@ public:
     /// Starts decoding straight away, before the window is shown or the GPU is set up.
     void open(const std::vector<std::wstring>& paths);
     void show(int showCommand);
+    void browse(std::vector<FileEntry> files, const std::wstring& path, SortOrder order, bool descending);
+    std::function<void(const std::wstring&, SortOrder, bool)> onReturn;
+    HWND window() const { return hwnd_; }
+    static bool registerTypes();
+    bool folderChanged() const { return changed_; }
+    void invalidateFile(const std::wstring& path);
+    void setOrder(SortOrder order, bool descending) {
+        settings_.sortOrder = order;
+        settings_.descending = descending;
+    }
+    void back();
+
     /// The Open dialog. False if it was cancelled.
     bool openDialog();
     void close() { PostMessageW(hwnd_, WM_CLOSE, 0, 0); }
@@ -136,7 +149,6 @@ private:
     std::shared_ptr<Decoded> applyAdjustmentsForSaving(const Decoded& upright);
     void cropToSelection();
     void saveAs();
-    void losslessTransform(int which);
     void revertEdits();
 
     // Animated GIFs: frames decode on a worker thread, then play on a timer
@@ -150,6 +162,7 @@ private:
 
     // The button bar at the bottom, and hiding the pointer in full screen
     void drawControlBar();
+    bool overPhotoBar(POINT point) const;
     int controlBarHit(POINT point) const;
     void mouseActivity(POINT point);
     bool ensureIconFont();
@@ -188,6 +201,7 @@ private:
     size_t cacheLimit() const;
 
     HINSTANCE instance_;
+    bool changed_ = false;
     HWND hwnd_ = nullptr;
     Settings settings_;
     SortOrder appliedSort_ = SortOrder::Name;

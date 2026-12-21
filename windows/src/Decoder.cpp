@@ -216,6 +216,19 @@ Decoder::Decoder() {
                      reinterpret_cast<void**>(factory_.put()));
 }
 
+ImageInfo Decoder::inspect(const std::wstring& path) {
+    ImageInfo info;
+    ComPtr<IWICBitmapDecoder> decoder;
+    ComPtr<IWICBitmapFrameDecode> frame;
+    if (factory_ && SUCCEEDED(factory_->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ,
+            WICDecodeMetadataCacheOnDemand, decoder.put())) && SUCCEEDED(decoder->GetFrame(0, frame.put()))) {
+        frame->GetSize(&info.width, &info.height);
+        info.orientation = readOrientation(frame.get());
+        readDetails(path, decoder.get(), frame.get(), info);
+    }
+    return info;
+}
+
 UINT Decoder::halvingLevel(UINT full, UINT needed) {
     UINT level = full;
     needed = std::max(needed, 1u);

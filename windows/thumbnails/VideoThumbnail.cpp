@@ -169,7 +169,7 @@ bool waitFor(const Api* mpv, mpv_handle* handle, mpv_event_id wanted, std::chron
 }
 
 /// On a thread of its own: open the video through the bridge, take the frame, draw it into pixels.
-bool takeFrame(const Api* mpv, Bridge* bridge, UINT side, std::vector<uint8_t>& pixels, int& width, int& height,
+bool takeFrame(const Api* mpv, Bridge* bridge, UINT side, std::vector<uint8_t>& pixels, int& width, int& height, int* seconds, SIZE* dimensions,
                std::chrono::steady_clock::time_point deadline) {
     mpv_handle* handle = mpv->create();
     if (!handle) return false;
@@ -197,10 +197,12 @@ bool takeFrame(const Api* mpv, Bridge* bridge, UINT side, std::vector<uint8_t>& 
         mpv->getProperty(handle, "current-tracks/video/demux-h", MPV_FORMAT_DOUBLE, &h);
         mpv->getProperty(handle, "current-tracks/video/demux-par", MPV_FORMAT_DOUBLE, &par);
         mpv->getProperty(handle, "current-tracks/video/demux-rotation", MPV_FORMAT_DOUBLE, &rotation);
+        if (seconds && duration > 0 && duration < INT_MAX) *seconds = int(std::round(duration));
         if (par > 0) w *= par;
         if (std::lround(rotation) % 180 == 90) std::swap(w, h);  // phones filming upright
-        ok = w > 0 && h > 0;
-        if (ok) {
+        ok = w > 0 && h > 0 && w <= INT_MAX && h <= INT_MAX;
+        if (ok && dimensions) *dimensions = {std::lround(w), std::lround(h)};
+        if (ok && side) {
             const double scale = std::min(1.0, std::min<double>(side, 1920) / std::max(w, h));
             width = std::max(1, static_cast<int>(std::lround(w * scale)));
             height = std::max(1, static_cast<int>(std::lround(h * scale)));
@@ -247,7 +249,7 @@ std::mutex g_one;
 
 }  // namespace
 
-HRESULT videoThumbnail(HMODULE self, IStream* stream, UINT side, HBITMAP* result) {
+HRESULT videoThumbnail(HMODULE self, IStream* stream, UINT side, HBITMAP* result, int* seconds, SIZE* dimensions) {
     std::lock_guard one(g_one);
     const Api* mpv = api(self);
     if (!mpv) return E_FAIL;
@@ -263,12 +265,13 @@ HRESULT videoThumbnail(HMODULE self, IStream* stream, UINT side, HBITMAP* result
     int width = 0, height = 0;
     bool ok = false;
     std::thread worker([&] {
-        ok = takeFrame(mpv, &bridge, side, pixels, width, height, deadline);
+        ok = takeFrame(mpv, &bridge, side, pixels, width, height, seconds, dimensions, deadline);
         bridge.finish();
     });
     bridge.serve(stream, deadline + std::chrono::seconds(1));
     worker.join();
     if (!ok) return E_FAIL;
+    if (!side) return S_OK;
 
     BITMAPINFO info{};
     info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);

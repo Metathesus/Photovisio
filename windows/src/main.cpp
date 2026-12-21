@@ -1,62 +1,26 @@
-#include "AdjustmentsDialog.h"
-#include "SettingsDialog.h"
-#include "Updater.h"
-#include "Viewer.h"
-
+// Photovisio v0.3, Windows fork of Glance v0.6.34 (GPLv3).
+#include "Browser.h"
+#include <ole2.h>
 #include <shellapi.h>
+#include <commctrl.h>
 
-#include <iterator>
-#include <string>
-#include <thread>
-#include <vector>
-
-int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
-    trace("---- start");
-    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-
-    std::vector<std::wstring> paths;
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+    if (FAILED(OleInitialize(nullptr)))
+        return 1;
+    INITCOMMONCONTROLSEX init{sizeof(init), ICC_TREEVIEW_CLASSES | ICC_BAR_CLASSES};
+    InitCommonControlsEx(&init);
     int argc = 0;
-    if (LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc)) {
-        // "Glance update" and the update's own steps stop here, before any window.
-        if (int code = 0; Updater::handleCommandLine(argc, argv, code)) {
-            LocalFree(argv);
-            CoUninitialize();
-            return code;
-        }
+    std::vector<std::wstring> paths;
+    if (auto args = CommandLineToArgvW(GetCommandLineW(), &argc)) {
         for (int i = 1; i < argc; ++i) {
-            if (std::wstring(argv[i]) == L"--wait-for") {
-                ++i;  // and its process id
-                continue;
-            }
-            if (argv[i][0] == L'-') continue;
-            wchar_t full[MAX_PATH * 8];
-            DWORD length = GetFullPathNameW(argv[i], static_cast<DWORD>(std::size(full)), full, nullptr);
-            paths.push_back(length ? std::wstring(full, length) : std::wstring(argv[i]));
+            wchar_t path[32768];
+            DWORD n = GetFullPathNameW(args[i], DWORD(std::size(path)), path, nullptr);
+            if (n && n < std::size(path))
+                paths.emplace_back(path, n);
         }
-        LocalFree(argv);
+        LocalFree(args);
     }
-
-    int exitCode = 0;
-    {
-        Viewer viewer(instance);
-        if (!viewer.create()) return 1;
-        // Order matters for speed: decoding starts first, then the window appears, then the GPU
-        // is set up while the decode is still running.
-        viewer.open(paths);
-        viewer.show(showCommand);
-        // Started without a file: ask for one, and if you'd rather not, there's nothing to show.
-        if (paths.empty() && !viewer.openDialog()) viewer.close();
-        // Files a previous update left behind (renamed *.old, its download): off the UI thread.
-        std::thread(Updater::cleanUpAfterUpdate).detach();
-
-        MSG message;
-        while (GetMessageW(&message, nullptr, 0, 0) > 0) {
-            if (SettingsDialog::handleMessage(&message) || AdjustmentsDialog::handleMessage(&message)) continue;
-            TranslateMessage(&message);
-            DispatchMessageW(&message);
-        }
-        exitCode = static_cast<int>(message.wParam);
-    }
-    CoUninitialize();
-    return exitCode;
+    int result = runPhotovisio(instance, paths);
+    OleUninitialize();
+    return result;
 }

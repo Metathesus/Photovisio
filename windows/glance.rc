@@ -5,12 +5,11 @@
 // Per-monitor DPI awareness and modern controls come from the manifest.
 CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "glance.manifest"
 
-// The app icon (drawn by scripts/make-icons.ps1). The first icon resource is the one Explorer shows.
-1 ICON "glance.ico"
-// File icons for Glance's file types (FileTypes.h): pictures, PDFs and videos.
-2 ICON "picture.ico"
-3 ICON "pdf.ico"
-4 ICON "video.ico"
+// Keep the existing IDs for Explorer, Open with, and previously registered associations.
+1 ICON "photovisio.ico"
+2 ICON "photovisio.ico"
+3 ICON "photovisio.ico"
+4 ICON "photovisio.ico"
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION GLANCE_VERSION_MAJOR,GLANCE_VERSION_MINOR,GLANCE_VERSION_PATCH,0
@@ -20,8 +19,9 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "FileDescription", "Glance picture, PDF and video viewer"
-            VALUE "ProductName", "Glance"
+            VALUE "FileDescription", "Photovisio photo and video viewer"
+            VALUE "ProductName", "Photovisio"
+            VALUE "LegalCopyright", "Glance contributors and Photovisio contributors, 2026. GNU GPL v3."
             VALUE "FileVersion", GLANCE_VERSION_TEXT
             VALUE "ProductVersion", GLANCE_VERSION_TEXT
         END
@@ -30,4 +30,17 @@ BEGIN
     BEGIN
         VALUE "Translation", 0x409, 1200
     END
+END
+
+201 DIALOGEX 0, 0, 340, 200
+STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Photovisio"
+FONT 9, "Segoe UI"
+BEGIN
+    LTEXT "", 202, 12, 12, 316, 12
+    EDITTEXT 203, 12, 27, 316, 16, ES_AUTOHSCROLL
+    LTEXT "", 204, 12, 52, 316, 12
+    LISTBOX 205, 12, 66, 316, 96, LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_HSCROLL | WS_BORDER | WS_TABSTOP
+    DEFPUSHBUTTON "OK", IDOK, 178, 173, 72, 18
+    PUSHBUTTON "Cancel", IDCANCEL, 256, 173, 72, 18
 END

@@ -80,6 +80,7 @@ public:
     // Playback
     void togglePause();
     bool paused() const;
+    bool finished() const { return open_ && firstFrame_ && ended_; }
     bool playing() const { return open_ && !paused() && !ended_; }
     void seekBy(double seconds);
     void frameStep(bool forward, bool repeating = false);  // repeating: a held key
@@ -116,8 +117,13 @@ public:
 
     /// The bar also has Previous File, Next File and Full Screen, which are Glance's to do: after
     /// mouseDown, takeAction says which was pressed.
-    enum class Action { None, PreviousFile, NextFile, FullScreen };
+    enum class Action { None, PreviousFile, NextFile, Slideshow, Info, FullScreen };
     Action takeAction() { return std::exchange(action_, Action::None); }
+    void setSlideshow(bool on) {
+        if (on == slideshow_) return;
+        slideshow_ = on;
+        if (controlsVisible_) drawControls();
+    }
     void setFullScreen(bool on) { fullScreen_ = on; }  // for the full screen button's picture
 
     /// "1920 x 1080  -  1:32:10" for the title bar.
@@ -196,7 +202,8 @@ private:
     bool hovering_ = false;
     POINT hover_{};
     RECT barRect_{}, trackRect_{}, playRect_{}, muteRect_{}, ccRect_{}, volumeRect_{};
-    RECT previousRect_{}, nextRect_{}, fullRect_{};
+    RECT previousRect_{}, nextRect_{}, slideRect_{}, infoRect_{}, fullRect_{};
+    bool slideshow_ = false;
     Action action_ = Action::None;
     bool fullScreen_ = false;
     bool volumeDragging_ = false;

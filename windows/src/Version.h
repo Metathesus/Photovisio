@@ -1,8 +1,5 @@
-#pragma once
-
-// Glance's version, in one place: the About box and the file's properties (glance.rc) both use it.
-// Keep it in step with CFBundleShortVersionString in Resources/Info.plist (the Mac version).
+// Photovisio, derived from Glance v0.6.34
 #define GLANCE_VERSION_MAJOR 0
-#define GLANCE_VERSION_MINOR 6
-#define GLANCE_VERSION_PATCH 34
-#define GLANCE_VERSION_TEXT "0.6.34"
+#define GLANCE_VERSION_MINOR 3
+#define GLANCE_VERSION_PATCH 2
+#define GLANCE_VERSION_TEXT "0.3.2"

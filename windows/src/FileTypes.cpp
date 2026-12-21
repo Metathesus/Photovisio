@@ -13,10 +13,10 @@ namespace FileTypes {
 namespace {
 
 constexpr wchar_t kClasses[] = L"Software\\Classes\\";
-constexpr wchar_t kCapabilities[] = L"Software\\Glance\\Capabilities";
+constexpr wchar_t kCapabilities[] = L"Software\\Photovisio\\Capabilities";
 constexpr wchar_t kRegisteredApplications[] = L"Software\\RegisteredApplications";
-constexpr wchar_t kProgIdPrefix[] = L"Glance.";
-/// Raised when what's registered changes, so a newer Glance registers again.
+constexpr wchar_t kProgIdPrefix[] = L"Photovisio.";
+/// Raised when what's registered changes, so a newer Photovisio registers again.
 constexpr DWORD kVersion = 2;
 
 std::wstring exePath() {
@@ -35,7 +35,7 @@ std::wstring upper(std::wstring text) {
     return text;
 }
 
-/// Glance.jpg: its description, icon and how it opens; offered in Open with for .jpg.
+/// Photovisio.jpg: its description, icon and how it opens; offered in Open with for .jpg.
 bool registerExtension(const std::wstring& extension, const std::wstring& description, int icon) {
     const std::wstring exe = exePath();
     const std::wstring progId = kProgIdPrefix + extension;
@@ -46,11 +46,11 @@ bool registerExtension(const std::wstring& extension, const std::wstring& descri
     // with the app's icon, the same for every kind.
     ok = ok && setString(key, L"TypeOverlay", L"\"" + exe + L"\",-" + std::to_wstring(icon));
     ok = ok && setString(key + L"\\shell\\open\\command", nullptr, L"\"" + exe + L"\" \"%1\"");
-    // How Windows' "choose an app" lists it: Glance, with the icon for this kind of file, so it
-    // stands apart from a plain Glance.exe chosen earlier with Open with.
-    ok = ok && setString(key + L"\\Application", L"ApplicationName", L"Glance");
+    // How Windows' "choose an app" lists it: Photovisio, with the icon for this kind of file, so it
+    // stands apart from a plain Photovisio.exe chosen earlier with Open with.
+    ok = ok && setString(key + L"\\Application", L"ApplicationName", L"Photovisio");
     ok = ok && setString(key + L"\\Application", L"ApplicationIcon", L"\"" + exe + L"\",-" + std::to_wstring(icon));
-    ok = ok && setString(key + L"\\Application", L"ApplicationDescription", L"Fast picture, PDF and video viewer");
+    ok = ok && setString(key + L"\\Application", L"ApplicationDescription", L"Fast photo and video viewer");
     ok = ok && RegSetKeyValueW(HKEY_CURRENT_USER, (kClasses + (L"." + extension) + L"\\OpenWithProgids").c_str(),
                                progId.c_str(), REG_NONE, nullptr, 0) == ERROR_SUCCESS;
     ok = ok && setString(std::wstring(kCapabilities) + L"\\FileAssociations", (L"." + extension).c_str(), progId);
@@ -62,7 +62,7 @@ bool registerExtension(const std::wstring& extension, const std::wstring& descri
 bool registered() {
     wchar_t value[MAX_PATH * 4] = L"";
     DWORD size = sizeof(value);
-    if (RegGetValueW(HKEY_CURRENT_USER, kRegisteredApplications, L"Glance", RRF_RT_REG_SZ, nullptr, value, &size) !=
+    if (RegGetValueW(HKEY_CURRENT_USER, kRegisteredApplications, L"Photovisio", RRF_RT_REG_SZ, nullptr, value, &size) !=
         ERROR_SUCCESS) {
         return false;
     }
@@ -81,20 +81,20 @@ bool registered() {
 
 bool registerAll(const std::vector<std::wstring>& pictures, bool pdf, const std::vector<std::wstring>& videos) {
     unregisterAll();  // a fresh start: extensions no longer supported, or an old folder, go
-    bool ok = setString(kCapabilities, L"ApplicationName", L"Glance");
-    ok = ok && setString(kCapabilities, L"ApplicationDescription", L"Fast picture, PDF and video viewer");
+    bool ok = setString(kCapabilities, L"ApplicationName", L"Photovisio");
+    ok = ok && setString(kCapabilities, L"ApplicationDescription", L"Fast photo and video viewer");
     ok = ok && setString(kCapabilities, L"ApplicationIcon", L"\"" + exePath() + L"\",0");
     for (const std::wstring& extension : pictures) ok = ok && registerExtension(extension, upper(extension) + L" picture", kPictureIcon);
     if (pdf) ok = ok && registerExtension(L"pdf", L"PDF document", kPdfIcon);
     for (const std::wstring& extension : videos) ok = ok && registerExtension(extension, upper(extension) + L" video", kVideoIcon);
     ok = ok && RegSetKeyValueW(HKEY_CURRENT_USER, kCapabilities, L"Version", REG_DWORD, &kVersion, sizeof(kVersion)) == ERROR_SUCCESS;
-    ok = ok && setString(kRegisteredApplications, L"Glance", kCapabilities);
+    ok = ok && setString(kRegisteredApplications, L"Photovisio", kCapabilities);
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);  // Explorer redraws its icons
     return ok;
 }
 
 void unregisterAll() {
-    // Every Glance.<ext> type, and the Open with entries pointing at them.
+    // Every Photovisio.<ext> type, and the Open with entries pointing at them.
     HKEY classes = nullptr;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Classes", 0, KEY_READ, &classes) == ERROR_SUCCESS) {
         std::vector<std::wstring> progIds;
@@ -117,12 +117,12 @@ void unregisterAll() {
         }
     }
     RegDeleteTreeW(HKEY_CURRENT_USER, kCapabilities);
-    RegDeleteKeyValueW(HKEY_CURRENT_USER, kRegisteredApplications, L"Glance");
+    RegDeleteKeyValueW(HKEY_CURRENT_USER, kRegisteredApplications, L"Photovisio");
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
 }
 
 void openDefaultApps() {
-    ShellExecuteW(nullptr, L"open", L"ms-settings:defaultapps?registeredAppUser=Glance", nullptr, nullptr, SW_SHOWNORMAL);
+    ShellExecuteW(nullptr, L"open", L"ms-settings:defaultapps?registeredAppUser=Photovisio", nullptr, nullptr, SW_SHOWNORMAL);
 }
 
 }  // namespace FileTypes

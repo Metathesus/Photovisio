@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Glance LANGUAGES CXX)
+project(Photovisio LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -7,15 +7,15 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 
-set(CORE_SOURCES src/Decoder.cpp src/Pipeline.cpp src/Navigator.cpp src/Pdf.cpp)
-set(SYSTEM_LIBS windowscodecs ole32 oleaut32 uuid shlwapi user32 shcore)
+set(CORE_SOURCES src/Decoder.cpp src/Pipeline.cpp src/Navigator.cpp src/NoPdf.cpp)
+set(SYSTEM_LIBS netapi32 mpr windowscodecs ole32 oleaut32 uuid shlwapi user32 shcore)
 
 # The viewer: a GUI app with no runtime to install.
-add_executable(Glance WIN32
-    src/main.cpp src/Viewer.cpp src/Settings.cpp src/SettingsDialog.cpp
-    src/Adjustments.cpp src/AdjustmentsDialog.cpp src/Editing.cpp src/ParameterStore.cpp src/PasswordDialog.cpp src/Video.cpp src/FileTypes.cpp src/UpdateCheck.cpp src/Updater.cpp
+add_executable(Photovisio WIN32
+    src/main.cpp src/Viewer.cpp src/Settings.cpp src/Browser.cpp src/Network.cpp src/Thumbnails.cpp src/Catalog.cpp src/FileCommands.cpp src/ShellActions.cpp thumbnails/VideoThumbnail.cpp
+    src/Adjustments.cpp src/AdjustmentsDialog.cpp src/Editing.cpp src/ParameterStore.cpp src/PasswordDialog.cpp src/Video.cpp src/FileTypes.cpp
     ${CORE_SOURCES} glance.rc)
-target_link_libraries(Glance PRIVATE d2d1 d3d11 dxgi dxguid dwrite dwmapi comdlg32 comctl32 shell32 gdi32 bcrypt ${SYSTEM_LIBS})
+target_link_libraries(Photovisio PRIVATE uxtheme d2d1 d3d11 dxgi dxguid dwrite dwmapi comdlg32 comctl32 shell32 gdi32 bcrypt ${SYSTEM_LIBS})
 
 # Console tools: decode timing, and test images for it.
 add_executable(glance-bench tools/bench.cpp ${CORE_SOURCES})
@@ -27,12 +27,14 @@ target_link_libraries(make-test-images PRIVATE windowscodecs ole32 oleaut32 uuid
 add_executable(glance-tests tests/editing_test.cpp tests/update_test.cpp src/Editing.cpp src/UpdateCheck.cpp)
 target_link_libraries(glance-tests PRIVATE windowscodecs ole32 oleaut32 uuid)
 
-# Explorer thumbnails for PDFs (first page, via the same pdfium.dll) and videos (a frame, via the
-# same libmpv-2.dll). Registered with regsvr32; see thumbnails/GlanceThumbnails.cpp.
-add_library(GlanceThumbnails SHARED thumbnails/GlanceThumbnails.cpp thumbnails/VideoThumbnail.cpp thumbnails/GlanceThumbnails.def)
-target_link_libraries(GlanceThumbnails PRIVATE shlwapi shell32 ole32 gdi32 advapi32 user32 uuid)
+add_executable(photovisio-tests tests/photovisio_test.cpp src/Settings.cpp src/Editing.cpp src/Video.cpp src/ShellActions.cpp
+    src/Network.cpp src/Thumbnails.cpp src/Catalog.cpp src/FileCommands.cpp thumbnails/VideoThumbnail.cpp ${CORE_SOURCES})
+target_link_libraries(photovisio-tests PRIVATE d2d1 dwrite comdlg32 shell32 gdi32 ${SYSTEM_LIBS})
+enable_testing()
+add_test(NAME orientation COMMAND glance-tests)
+add_test(NAME explorer COMMAND photovisio-tests)
 
-foreach(target Glance glance-bench make-test-images glance-tests GlanceThumbnails)
+foreach(target Photovisio glance-bench make-test-images glance-tests photovisio-tests)
     target_include_directories(${target} PRIVATE src)
     target_compile_definitions(${target} PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00)
     if(MINGW)
@@ -49,8 +51,7 @@ foreach(target Glance glance-bench make-test-images glance-tests GlanceThumbnail
     endif()
 endforeach()
 
-# PDF reading loads pdfium.dll from next to Glance.exe at run time; nothing to link here.
 if(MSVC)
     # glance.rc already embeds our manifest (per-monitor DPI); don't let the linker add another.
-    target_link_options(Glance PRIVATE /MANIFEST:NO)
+    target_link_options(Photovisio PRIVATE /MANIFEST:NO)
 endif()

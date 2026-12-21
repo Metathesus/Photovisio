@@ -76,6 +76,7 @@ struct Animation {
 class Decoder {
 public:
     Decoder();
+    ImageInfo inspect(const std::wstring& path);
 
     /// Null if the file can't be read. For a PDF, `frame` is the screen (page or spread) under
     /// `pdfLayout` (see Pdf::packLayout); for images `pdfLayout` is ignored.

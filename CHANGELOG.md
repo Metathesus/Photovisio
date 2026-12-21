@@ -1,0 +1,22 @@
+# Historique · Changelog
+
+## 0.3.2 · 2026-12-21 · Préparation / Development
+
+- Mentions bilingues dans les deux menus « À propos », crédits et notices ISC.
+- Compilation et tests Windows sur GitHub, export séparé du code source et empreintes SHA-256.
+- Bilingual notices in both About menus, credits, Windows CI and separate checksummed source archives.
+
+## 0.3.1
+
+- Nouvelle identité visuelle, icône Windows multirésolution et logos clair et sombre.
+- New artwork, multi-size Windows icon and light/dark logos.
+
+## 0.3.0
+
+- Navigation réseau à la demande, noms de volumes, explorateur compact et barre multimédia commune en bas de l’écran.
+- On-demand network browsing, volume labels, compact explorer and matching bottom media controls.
+
+## 0.1.0 – 0.2.0
+
+- Adaptation Windows de Glance 0.6.34. Explorateur, favoris, miniatures, détails, opérations sur les fichiers et plein écran.
+- Windows adaptation of Glance 0.6.34 with browsing, favourites, thumbnails, details, file operations and full-screen viewing.
