@@ -1,5 +1,13 @@
 # Historique · Changelog
 
+## [0.3.3 · 2026-12-21 · Préversion / Pre-release](https://github.com/Metathesus/Photovisio/releases/tag/v0.3.3)
+
+- « Formats pris en charge » affiche les extensions reconnues sur chaque PC.
+- « Ouvrir avec » dans l’explorateur et en plein écran. Les éditeurs sont configurables par type de média.
+- Le moteur allégé pv1 et ses notices sont vérifiés et inclus par défaut dans les compilations Windows et les ZIP.
+- Supported formats lists the extensions recognized on this PC. Open with uses a configurable list of photo and video editors in the browser and full-screen view.
+- Windows builds and ZIPs now use the verified lightweight pv1 runtime and its notices by default.
+
 ## [0.3.2 · 2026-12-21 · Préversion / Pre-release](https://github.com/Metathesus/Photovisio/releases/tag/v0.3.2)
 
 - Mentions bilingues dans les deux menus « À propos », crédits et notices ISC.

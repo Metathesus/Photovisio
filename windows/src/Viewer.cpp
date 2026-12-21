@@ -9,6 +9,7 @@
 #include "Pdf.h"
 #include "Language.h"
 #include "About.h"
+#include "MediaTools.h"
 
 #include <commdlg.h>
 #include <d2d1effects.h>
@@ -1075,6 +1076,9 @@ void Viewer::showContextMenu(int x, int y) {
 
     // 3. The file itself.
     add(menu, CmdOpen, tr(L"Ouvrir...\tCtrl+O", L"Open...\tCtrl+O"));
+    MediaTools::Menu tools;
+    if (hasFile && kind != Kind::Pdf)
+        tools.addOpenWith(menu, *navigator_.current(), kind == Kind::Video);
     if (kind == Kind::Picture) add(menu, CmdSaveAs, tr(L"Exporter une copie...\tCtrl+S", L"Export a copy...\tCtrl+S"), hasImage);
     if (kind == Kind::Pdf) add(menu, CmdSaveAs, L"Save page as image...\tCtrl+S", hasImage);
     if (kind == Kind::Picture) add(menu, CmdPrint, tr(L"Imprimer l’image...\tCtrl+P", L"Print image...\tCtrl+P"), hasImage);
@@ -1107,6 +1111,7 @@ void Viewer::showContextMenu(int x, int y) {
     // 6. Photovisio.
     add(menu, CmdRecycle, tr(L"Mettre à la corbeille\tDel", L"Move to Recycle Bin\tDel"), hasFile);
     separator(menu);
+    tools.addSettings(menu);
     add(menu, CmdFileTypes, tr(L"Applications par défaut...", L"Make Photovisio the default app..."));
     add(menu, CmdAbout, tr(L"À propos de Photovisio...", L"About Photovisio..."));
     separator(menu);
@@ -1115,7 +1120,8 @@ void Viewer::showContextMenu(int x, int y) {
     int chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, hwnd_, nullptr);
     DestroyMenu(menu);  // destroys the submenus too
     if (chosen) {
-        command(chosen);
+        if (!tools.handle(hwnd_, chosen))
+            command(chosen);
         render();
     }
 }

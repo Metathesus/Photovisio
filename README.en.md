@@ -7,14 +7,16 @@
 
 [Français](README.md) · [User guide](windows/README.txt) · [Build](BUILD.md) · [Changes](CHANGELOG.md)
 
-Browse local folders and network shares, view photos and videos full screen, then
-return to the same selection. Photovisio follows the Windows colour scheme and
-supports both English and French.
+Photovisio is a lightweight alternative to XnView MP, ACDSee and IrfanView for
+browsing, organizing and viewing photos and videos on Windows. Browse local folders
+and network shares, switch to full screen and return to the same selection.
+Video playback uses hardware acceleration when available. The interface follows
+the Windows colour scheme and supports English and French.
 
-**[Download Photovisio 0.3.2 for Windows x64](https://github.com/Metathesus/Photovisio/releases/download/v0.3.2/Photovisio-0.3.2-pv1-win64.zip)** · Portable pre-release, 18.5 MB
+**[Download Photovisio 0.3.3 for Windows x64](https://github.com/Metathesus/Photovisio/releases/download/v0.3.3/Photovisio-0.3.3-pv1-win64.zip)** · Portable pre-release
 
 Extract the ZIP to a writable folder and run `Photovisio.exe`. Keep the included
-`libmpv-2.dll` next to it for video playback. The [release page](https://github.com/Metathesus/Photovisio/releases/tag/v0.3.2)
+`libmpv-2.dll` next to it for video playback. The [release page](https://github.com/Metathesus/Photovisio/releases/tag/v0.3.3)
 also provides the application source, video engine source and SHA-256 checksums.
 
 | Action | Control |
@@ -23,6 +25,7 @@ also provides the application source, video engine source and SHA-256 checksums.
 | View a file directly | Open the file with Photovisio |
 | Select a thumbnail or row | Single click |
 | Open selection | Double-click or Enter |
+| Send one file to an editor | Right-click → Open with |
 | Next or previous file in full screen | Space or Backspace |
 | Pause or resume video | Left-click the video |
 | Toggle slideshow | S |
@@ -34,7 +37,23 @@ The [guide](windows/README.txt) explains drag and drop, batch renaming and dupli
 detection. Paths, favourites and thumbnails may persist locally. Deleting a file
 on a network share may be permanent.
 
-See [build instructions](BUILD.md) for Visual Studio, CMake, optional video and testing.
+## Formats and editors
+
+Choose **⚙ → Supported formats** to see the extensions recognized on this PC.
+Image support follows the installed Windows decoders. Playback depends on each file’s codec.
+
+| Type | Examples depending on configuration |
+| --- | --- |
+| Images | JPEG, PNG, animated GIF, BMP, TIFF, ICO |
+| Other Windows decoders | WebP, HEIC, AVIF, JPEG XL, RAW (CR3, NEF, ARW, DNG…) |
+| Videos with pv1 | MP4, MOV, MKV, AVI, WebM, M2TS |
+
+Under **⚙ → Manage editors**, add an `.exe`, choose its name and position, and select
+photos, videos or both. Right-click a thumbnail, a row or the full-screen view and
+choose **Open with**. The editor receives the original. Press **Ctrl+R** to reload
+an edited photo.
+
+See [build instructions](BUILD.md) for Visual Studio, CMake, pv1 and tests.
 
 ## Credits and licence
 

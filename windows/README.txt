@@ -1,4 +1,4 @@
-Photovisio 0.3.2   •   Windows x64   •   21 décembre 2026
+Photovisio 0.3.3   •   Windows x64   •   21 décembre 2026
 Version modifiée de Glance 0.6.34 (wards999) sous licence GNU GPL v3.
 Modified version of Glance 0.6.34 (wards999) under the GNU GPL v3.
 https://github.com/wards999/Glance/tree/v0.6.34
@@ -11,8 +11,9 @@ FRANÇAIS
 
 Modifications Windows du 19 au 21 décembre 2026. Logiciel libre que vous
 pouvez copier, modifier et redistribuer sous GNU GPL v3, sans garantie.
-Voir LICENSE.txt et THIRD-PARTY-NOTICES.md. Le paquet vidéo local reste
-en cours de vérification pour les sources et licences de ses dépendances.
+Voir LICENSE.txt, THIRD-PARTY-NOTICES.md, VIDEO-NOTICES.md et licences/.
+Sources de Photovisio et du moteur vidéo pv1, scripts et empreintes SHA-256
+https://github.com/Metathesus/Photovisio/releases/tag/v0.3.3
 
 Décompressez l’archive dans un dossier accessible en écriture. Gardez
 libmpv-2.dll à côté de Photovisio.exe pour lire les vidéos.
@@ -60,6 +61,14 @@ Ouvrir une photo avec Photovisio depuis Windows lance le plein écran.
 Choisissez les extensions souhaitées via la roue dentée puis Applications
 par défaut. Aucune association n’est imposée.
 
+La roue dentée puis « Formats pris en charge » affiche les extensions des
+décodeurs Windows et celles des vidéos si libmpv-2.dll est présente.
+Dans « Gérer les éditeurs », ajoutez un programme .exe, choisissez son nom,
+son ordre et son utilisation pour les photos, les vidéos ou les deux.
+Enregistrez, puis faites un clic droit sur un seul média ou en plein écran
+et choisissez « Ouvrir avec ». L’éditeur reçoit le fichier original.
+Pour voir les modifications en plein écran, rechargez la photo avec Ctrl+R.
+
 Les boutons Miniatures et Détails conservent la sélection. Ctrl+molette
 change la taille des vignettes. Dans Détails, cliquez sur le nom d’une
 colonne pour trier, puis à nouveau pour inverser l’ordre. Glissez le bord
@@ -100,14 +109,22 @@ ENGLISH
 
 Windows changes made on 19–21 December 2026. You may copy, modify and
 redistribute this software under the GNU GPL v3, without warranty.
-See LICENSE.txt and THIRD-PARTY-NOTICES.md. The local video package is
-still under review for dependency sources and licences.
+See LICENSE.txt, THIRD-PARTY-NOTICES.md, VIDEO-NOTICES.md and licences/.
+Photovisio and pv1 video engine sources, build scripts and SHA-256 checksums
+https://github.com/Metathesus/Photovisio/releases/tag/v0.3.3
 
 Extract into a writable folder and keep libmpv-2.dll next to Photovisio.exe.
 Launch without a file for the browser. The gear menu chooses the startup
 folder, language, file names and Windows default apps. Windows controls the
 theme. Ctrl+L accepts a UNC path. Toggle favorites with the star or Ctrl+D.
 Right-click folders to pin or unpin them. Unpinning keeps your files intact.
+
+Use the gear menu and Supported formats to list Windows image extensions
+and video extensions when libmpv-2.dll is present. In Manage editors, add
+an .exe, set its menu name and order, and choose photos, videos or both.
+Save, then right-click a single media file or the full-screen view and
+select Open with. The editor receives the original file. Press Ctrl+R
+in the viewer to reload a photo after editing.
 
 F9 toggles the navigation pane. Click a folder in the address bar to go
 there. Click empty address space or press Ctrl+L to edit the path. Mouse

@@ -7,6 +7,7 @@ xcuserdata/
 windows/build/
 __pycache__/
 dist/
+/runtime/
 .vs/
 .env
 .env.*

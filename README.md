@@ -7,16 +7,17 @@
 
 [English](README.en.md) · [Guide utilisateur](windows/README.txt) · [Compilation](BUILD.md) · [Versions](CHANGELOG.md)
 
-Photovisio réunit un explorateur de dossiers et une visionneuse plein écran. Parcourez
-vos photos et vidéos sur le PC ou sur un partage réseau, puis revenez au même dossier
-sans perdre votre sélection. L’interface suit le thème de Windows et propose le français
-et l’anglais.
+Photovisio est une alternative légère à XnView MP, ACDSee et IrfanView pour parcourir,
+organiser et visionner des photos et vidéos sous Windows. Passez de l’explorateur au
+plein écran puis retrouvez votre sélection, sur le PC ou sur un partage réseau.
+Le lecteur vidéo utilise l’accélération matérielle quand elle est disponible.
+L’interface suit le thème de Windows et propose le français et l’anglais.
 
-**[Télécharger Photovisio 0.3.2 pour Windows x64](https://github.com/Metathesus/Photovisio/releases/download/v0.3.2/Photovisio-0.3.2-pv1-win64.zip)** · Préversion portable, 18,5 Mo
+**[Télécharger Photovisio 0.3.3 pour Windows x64](https://github.com/Metathesus/Photovisio/releases/download/v0.3.3/Photovisio-0.3.3-pv1-win64.zip)** · Préversion portable
 
 Décompressez le ZIP dans un dossier accessible en écriture et lancez `Photovisio.exe`.
 Gardez `libmpv-2.dll` à côté de l’exécutable pour lire les vidéos. Le ZIP contient
-déjà tout le nécessaire. La [page de la version](https://github.com/Metathesus/Photovisio/releases/tag/v0.3.2)
+déjà tout le nécessaire. La [page de la version](https://github.com/Metathesus/Photovisio/releases/tag/v0.3.3)
 regroupe aussi les sources de Photovisio, celles du moteur vidéo et les empreintes SHA-256.
 
 ## Prise en main
@@ -27,6 +28,7 @@ regroupe aussi les sources de Photovisio, celles du moteur vidéo et les emprein
 | Afficher directement un média | Ouvrir le fichier avec Photovisio |
 | Sélectionner dans la grille ou la liste | Un clic |
 | Ouvrir la sélection | Double-clic ou Entrée |
+| Envoyer un média à un éditeur | Clic droit → Ouvrir avec |
 | Avancer ou reculer en plein écran | Espace ou Retour arrière |
 | Mettre une vidéo en pause ou reprendre | Clic gauche sur la vidéo |
 | Démarrer ou arrêter le diaporama | S |
@@ -39,6 +41,23 @@ recherche de doublons sont décrits dans le [guide](windows/README.txt).
 
 Les favoris, chemins et miniatures peuvent rester sur le PC. Sur certains partages, les
 suppressions sont définitives. Vérifiez la destination avant un transfert.
+
+## Formats et éditeurs
+
+Ouvrez **⚙ → Formats pris en charge** pour voir les extensions reconnues sur votre PC.
+Photovisio interroge les décodeurs d’images de Windows. La lecture dépend des codecs
+installés et du contenu de chaque fichier.
+
+| Type | Exemples selon la configuration |
+| --- | --- |
+| Images | JPEG, PNG, GIF animé, BMP, TIFF, ICO |
+| Autres décodeurs Windows | WebP, HEIC, AVIF, JPEG XL, RAW (CR3, NEF, ARW, DNG…) |
+| Vidéos avec le moteur pv1 | MP4, MOV, MKV, AVI, WebM, M2TS |
+
+Dans **⚙ → Gérer les éditeurs**, ajoutez une application `.exe`, choisissez son nom,
+son ordre et les médias concernés. Faites un clic droit sur une vignette, une ligne
+ou le média en plein écran puis choisissez **Ouvrir avec**. L’éditeur reçoit
+l’original. **Ctrl+R** recharge une photo après modification.
 
 ## Compiler
 

@@ -1,6 +1,7 @@
 // Photovisio v0.3 regression checks. Optional argument: the three-media fixture from portable.ps1 -MediaTests.
 #include "Thumbnails.h"
 #include "MediaBar.h"
+#include "MediaTools.h"
 #include "Network.h"
 #include "Editing.h"
 #include "Common.h"
@@ -36,6 +37,19 @@ int wmain(int argc, wchar_t **argv) {
         if (!ok)
             ++failures;
     };
+    using MediaTools::Editor;
+    using MediaTools::Scope;
+    const vector<Editor> editors = {
+        {L"Éditeur & Photos", LR"(C:\Program Files\Photo\editor.exe)", Scope::Photos},
+        {L"Montage", LR"(D:\Film\vidéo.exe)", Scope::Videos},
+        {L"Studio", LR"(D:\Studio.exe)", Scope::Both}};
+    check(editors[0].accepts(false) && !editors[0].accepts(true) && editors[1].accepts(true) &&
+              !editors[1].accepts(false) && editors[2].accepts(true) && editors[2].accepts(false),
+          "editor media filters");
+    check(!MediaTools::launch({L"Invalid", L"relative.exe"}, L"C:\\test.jpg") &&
+              !MediaTools::launch({L"Invalid", LR"(C:\test.cmd)"}, L"C:\\test.jpg") &&
+              !MediaTools::launch(editors[0], L"bad\"argument"),
+          "reject invalid editor or file argument");
     for (auto dpi : {96u, 120u, 144u, 168u, 192u}) {
         MediaBar bar(1920, 1080, dpi);
         bool aligned = bar.bounds.left == 0 && bar.bounds.right == 1920 && bar.bounds.bottom == 1080 &&
@@ -71,6 +85,13 @@ int wmain(int argc, wchar_t **argv) {
           "natural order, no wrap");
     if (argc > 1) {
         OleInitialize(nullptr);
+        const auto extensions = MediaTools::imageExtensions();
+        check(is_sorted(extensions.begin(), extensions.end()) &&
+                  adjacent_find(extensions.begin(), extensions.end()) == extensions.end() &&
+                  binary_search(extensions.begin(), extensions.end(), L"jpg") &&
+                  binary_search(extensions.begin(), extensions.end(), L"png") &&
+                  !binary_search(extensions.begin(), extensions.end(), L"pdf"),
+              "unique WIC extensions, no PDF");
         DWORD error = 0;
         auto cancel = [] { return false; };
         auto list = listFolder(argv[1], false, error, cancel);
@@ -114,6 +135,19 @@ int wmain(int argc, wchar_t **argv) {
         auto dir = childPath(Navigator::folderOf(argv[1]), L"Transfers-" + to_wstring(GetTickCount64()));
         if (!CreateDirectoryW(dir.c_str(), nullptr))
             return 1;
+        const auto ini = childPath(dir, L"editors.ini");
+        HANDLE iniFile = CreateFileW(ini.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (iniFile == INVALID_HANDLE_VALUE) return 1;
+        DWORD written = 0;
+        WriteFile(iniFile, L"\ufeff", 2, &written, nullptr);
+        CloseHandle(iniFile);
+        WritePrivateProfileStringW(L"Explorer", L"Test", L"42", ini.c_str());
+        check(MediaTools::saveEditors(ini, editors) && MediaTools::loadEditors(ini) == editors &&
+                  !MediaTools::saveEditors(ini, {{L"A|B", editors[0].path}}) && MediaTools::loadEditors(ini) == editors,
+              "editor names, Unicode, scopes and order persist");
+        check(MediaTools::saveEditors(ini, {}) && MediaTools::loadEditors(ini).empty() &&
+                  GetPrivateProfileIntW(L"Explorer", L"Test", 0, ini.c_str()) == 42,
+              "empty editor list persists and other settings survive");
         auto src = childPath(dir, L"source.jpg"), dupe = childPath(dir, L"copy.jpg"),
              dst = childPath(dir, L"Destination");
         auto fixture = childPath(argv[1], L"01.jpg");

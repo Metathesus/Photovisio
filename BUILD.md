@@ -1,24 +1,47 @@
 # Compilation Windows x64 · Windows x64 build
 
-Pour reproduire la [préversion 0.3.2 pv1](https://github.com/Metathesus/Photovisio/releases/tag/v0.3.2),
-compilez le [code de l’application](https://github.com/Metathesus/Photovisio/tree/90ddbfbd4539a9146ed0b884c7643f47f1c1748c)
-avec CMake comme ci-dessous. Le moteur vidéo pv1 se compile séparément selon le README
-de [l’archive des dépendances](https://github.com/Metathesus/Photovisio/releases/download/v0.3.2/Photovisio-0.3.2-dependencies-source.zip).
-Placez `work/libmpv-2.dll` à côté de l’exécutable avec `VIDEO-NOTICES.md` et `licences/`.
-Le script `portable.ps1` utilise l’ancienne DLL de Glance pour les tests locaux.
+Utilisez Visual Studio 2022 ou plus récent avec **Développement Desktop en C++**,
+le SDK Windows et CMake. Lancez PowerShell à la racine du dossier des sources.
 
-To rebuild [0.3.2 pv1](https://github.com/Metathesus/Photovisio/releases/tag/v0.3.2),
-use CMake below on the tagged application source. Follow the dependency archive’s README
-to build the video engine separately. Copy `work/libmpv-2.dll`, `VIDEO-NOTICES.md`
-and `licences/` beside the executable. The local `portable.ps1` workflow uses the older Glance DLL.
+Use Visual Studio 2022 or newer with **Desktop development with C++**, the Windows SDK
+and CMake. Run PowerShell from the source directory.
 
-Visual Studio 2022 ou plus récent avec **Développement Desktop en C++**, SDK Windows,
-CMake et PowerShell. Utilisez un terminal développeur depuis la racine du dépôt.
-Les commandes CMake ci-dessous ne téléchargent aucune DLL.
+## Version portable · Portable build
 
-Use Visual Studio 2022 or newer with **Desktop development with C++**, Windows SDK,
-CMake and PowerShell. Run the following in a developer shell at the repository root.
-This build does not download the optional video library.
+```powershell
+.\windows\portable.ps1 -MediaTests
+```
+
+Ajoutez FFmpeg au PATH pour générer les médias d’essai, ou omettez `-MediaTests` pour
+les tests de base. Le script compile en Release et installe l’application dans
+`dist/Photovisio`. Le ZIP `dist/Photovisio-<version>-pv1-win64.zip` et son empreinte
+SHA-256 excluent les préférences, les miniatures et les chemins des éditeurs.
+Le test facultatif `build\Release\photovisio-tests.exe --network` interroge le réseau local.
+
+Put FFmpeg on PATH for generated test media, or omit `-MediaTests` for basic tests.
+Both modes build the portable app in `dist/Photovisio` and create a ZIP and SHA-256
+sidecar. Personal settings and caches are excluded.
+
+## Moteur vidéo · Video engine
+
+La première compilation récupère le [ZIP de référence pv1](https://github.com/Metathesus/Photovisio/releases/download/v0.3.2/Photovisio-0.3.2-pv1-win64.zip)
+et vérifie son SHA-256. Seuls `libmpv-2.dll`, `VIDEO-NOTICES.md` et `licences/`
+sont extraits dans `runtime/pv1`. Les compilations suivantes réutilisent ces fichiers
+hors ligne. [Le script CMake](windows/video-pv1.cmake) vérifie la DLL et les notices
+à chaque compilation. En cas d’erreur d’intégrité, déplacez ce cache puis recompilez.
+Pour reconstruire la DLL, suivez le README de
+[l’archive des sources pv1](https://github.com/Metathesus/Photovisio/releases/download/v0.3.3/Photovisio-pv1-dependencies-source.zip).
+Le moteur est identique à celui de la version 0.3.2.
+
+The first build downloads and verifies the pinned 0.3.2 portable archive, extracting
+only the pv1 video DLL and its notices. Further builds verify and reuse `runtime/pv1`
+offline, including after clearing `build`. To rebuild the engine, see the README in
+[the matching pv1 sources](https://github.com/Metathesus/Photovisio/releases/download/v0.3.3/Photovisio-pv1-dependencies-source.zip).
+A rebuild may have a different digest. Test it separately from the pinned cache.
+
+## CMake
+
+Dans un terminal développeur / In a developer shell
 
 ```powershell
 cmake -S windows -B build -A x64
@@ -26,32 +49,9 @@ cmake --build build --config Release --target Photovisio glance-tests photovisio
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-Le programme se trouve dans `build/Release/Photovisio.exe`. Utilisez un répertoire
-de compilation neuf pour tester sans DLL déjà présente. Les sources macOS, les
-anciens outils Glance et le script historique `windows/build.sh` ne font pas partie
-de cette procédure. Les cibles Windows sont définies dans [CMakeLists.txt](windows/CMakeLists.txt).
-
-The executable is in `build/Release/Photovisio.exe`. Use a clean build directory for
-a test without an existing video DLL. Legacy Glance tools, Mac files and the old
-`windows/build.sh` script are outside the Photovisio build.
-
-## Vidéo et tests locaux · Local video and tests
-
-```powershell
-.\windows\portable.ps1 -MediaTests
-```
-
-Ajoutez FFmpeg au PATH pour générer les médias d’essai, ou omettez `-MediaTests` pour
-les tests de base. Le script télécharge le ZIP de Glance 0.6.34 si nécessaire et vérifie
-les empreintes de l’archive téléchargée et de libmpv. Il crée le dossier
-`dist/Photovisio`, un ZIP local et une somme SHA-256. Seuls cinq fichiers sont archivés.
-L’option séparée `build\Release\photovisio-tests.exe --network` teste la découverte
-Windows sur le réseau local. Elle est exclue des essais automatiques.
-
-Put FFmpeg on PATH to generate test media or omit `-MediaTests` for basic tests.
-Both modes prepare a local build with video, fetching Glance 0.6.34 if needed and
-verifying the download and DLL. Local archives include the video DLL. Please review
-[the outstanding source and licence checks](docs/LICENCES.md) before distribution.
+Pour une compilation photo seule sans téléchargement, ajoutez `-DPHOTOVISIO_VIDEO=OFF`
+à la première commande et utilisez un répertoire de compilation vierge.
+For an offline image-only build, configure a fresh directory with `-DPHOTOVISIO_VIDEO=OFF`.
 
 ## Sources · Source export
 
@@ -60,10 +60,6 @@ verifying the download and DLL. Local archives include the video DLL. Please rev
 ```
 
 Depuis un dépôt Git, cette commande contrôle et exporte uniquement le commit courant.
-Les fichiers non validés, le cache et le contenu local de `dist` sont exclus. Le nom
-du ZIP reprend la version et le début du SHA du commit. Le fichier `.sha256` voisin
-permet la vérification avec `Get-FileHash`.
-
-From a Git checkout this exports the committed tree with a SHA-256 sidecar. It
-does not include uncommitted changes or the source of the external video engine.
-The archive itself can be built with the CMake commands above without Git.
+Pour une publication Windows, joignez également le ZIP des sources pv1 et les empreintes.
+From a Git checkout this exports the committed application sources. Include the separate
+pv1 source archive and checksums with each Windows release.

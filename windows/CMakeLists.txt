@@ -14,7 +14,7 @@ set(SYSTEM_LIBS netapi32 mpr windowscodecs ole32 oleaut32 uuid shlwapi user32 sh
 add_executable(Photovisio WIN32
     src/main.cpp src/Viewer.cpp src/Settings.cpp src/Browser.cpp src/Network.cpp src/Thumbnails.cpp src/Catalog.cpp src/FileCommands.cpp src/ShellActions.cpp thumbnails/VideoThumbnail.cpp
     src/Adjustments.cpp src/AdjustmentsDialog.cpp src/Editing.cpp src/ParameterStore.cpp src/PasswordDialog.cpp src/Video.cpp src/FileTypes.cpp
-    ${CORE_SOURCES} glance.rc)
+    ${CORE_SOURCES} src/MediaTools.cpp glance.rc)
 target_link_libraries(Photovisio PRIVATE uxtheme d2d1 d3d11 dxgi dxguid dwrite dwmapi comdlg32 comctl32 shell32 gdi32 bcrypt ${SYSTEM_LIBS})
 
 # Make the documents referenced by About available in plain CMake builds too.
@@ -24,6 +24,16 @@ add_custom_target(photovisio-notices
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/../THIRD-PARTY-NOTICES.md" "$<TARGET_FILE_DIR:Photovisio>/THIRD-PARTY-NOTICES.md"
     VERBATIM)
 add_dependencies(Photovisio photovisio-notices)
+
+# Pin the same video engine for direct CMake builds, tests and portable packages.
+option(PHOTOVISIO_VIDEO "Stage the verified pv1 runtime (download on first use)" ON)
+if(PHOTOVISIO_VIDEO)
+    add_custom_target(photovisio-video
+        COMMAND "${CMAKE_COMMAND}" "-DOUTPUT_DIR=$<TARGET_FILE_DIR:Photovisio>"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/video-pv1.cmake"
+        VERBATIM)
+    add_dependencies(Photovisio photovisio-video)
+endif()
 
 # Console tools: decode timing, and test images for it.
 add_executable(glance-bench tools/bench.cpp ${CORE_SOURCES})
@@ -36,8 +46,11 @@ add_executable(glance-tests tests/editing_test.cpp tests/update_test.cpp src/Edi
 target_link_libraries(glance-tests PRIVATE windowscodecs ole32 oleaut32 uuid)
 
 add_executable(photovisio-tests tests/photovisio_test.cpp src/Settings.cpp src/Editing.cpp src/Video.cpp src/ShellActions.cpp
-    src/Network.cpp src/Thumbnails.cpp src/Catalog.cpp src/FileCommands.cpp thumbnails/VideoThumbnail.cpp ${CORE_SOURCES})
-target_link_libraries(photovisio-tests PRIVATE d2d1 dwrite comdlg32 shell32 gdi32 ${SYSTEM_LIBS})
+    src/Network.cpp src/Thumbnails.cpp src/Catalog.cpp src/FileCommands.cpp src/MediaTools.cpp thumbnails/VideoThumbnail.cpp ${CORE_SOURCES})
+target_link_libraries(photovisio-tests PRIVATE d2d1 dwrite comdlg32 shell32 gdi32 dwmapi uxtheme ${SYSTEM_LIBS})
+if(PHOTOVISIO_VIDEO)
+    add_dependencies(photovisio-tests photovisio-video)
+endif()
 enable_testing()
 add_test(NAME orientation COMMAND glance-tests)
 add_test(NAME explorer COMMAND photovisio-tests)

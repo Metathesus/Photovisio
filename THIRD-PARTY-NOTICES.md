@@ -30,13 +30,19 @@ The first copyright line applies to client.h, the second to render.h and render_
  */
 ```
 
-## Scope of the original Glance notices below
+## Photovisio video engine pv1
 
-The original text describes Glance downloads. The Photovisio repository has no bundled
-video engine, PDFium binary or Mac libraries. The optional local Windows package uses
-the libmpv-2.dll identified below, including FFmpeg. The links below are provenance
-references, not a verified complete offer of corresponding source for that DLL.
-See docs/LICENCES.md in the repository for the audit and outstanding checks.
+The Windows ZIP includes a custom build of libmpv with FFmpeg. Its SHA-256 is
+`64ef5359a2dae27775caa7f5e590d9d00bf4ca04f966910307fd9797f93ee6a6`.
+See VIDEO-NOTICES.md and licences/ in the ZIP for component terms and credits.
+The [release page](https://github.com/Metathesus/Photovisio/releases/tag/v0.3.3)
+provides the application source and the pv1 dependency source archive with build scripts.
+The latter is shared with the 0.3.2 release, which used the same DLL.
+
+## Historical notices from Glance
+
+The following upstream text describes the original Glance distributions. The Glance
+video binary, PDFium and macOS libraries listed below are absent from our Windows ZIP.
 
 ---
 

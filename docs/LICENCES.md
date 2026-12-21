@@ -1,18 +1,18 @@
-# Photovisio 0.3.2 · Vérification du 21 décembre 2026
+# Photovisio 0.3.3 · Vérification du 21 décembre 2026
 
-## Préversion Windows 0.3.2 pv1
+## Préversion Windows 0.3.3 pv1
 
-La [préversion](https://github.com/Metathesus/Photovisio/releases/tag/v0.3.2) accompagne
-le [code de Photovisio](https://github.com/Metathesus/Photovisio/releases/download/v0.3.2/Photovisio-0.3.2-90ddbfbd4539-source.zip)
-d’une [archive des sources du moteur vidéo](https://github.com/Metathesus/Photovisio/releases/download/v0.3.2/Photovisio-0.3.2-dependencies-source.zip).
-Elle contient 19 archives, leurs empreintes, les licences et les scripts de compilation.
+La [préversion](https://github.com/Metathesus/Photovisio/releases/tag/v0.3.3) accompagne
+le [code de Photovisio](https://github.com/Metathesus/Photovisio/releases/download/v0.3.3/Photovisio-0.3.3-source.zip)
+d’une [archive des sources du moteur vidéo](https://github.com/Metathesus/Photovisio/releases/download/v0.3.3/Photovisio-pv1-dependencies-source.zip).
+Le moteur et ses sources sont identiques à ceux de la version 0.3.2 pv1. Cette archive contient 19 archives, leurs empreintes, les licences et les scripts de compilation.
 Le ZIP Windows inclut les notices dans `VIDEO-NOTICES.md` et `licences/`.
 La DLL pv1 a pour SHA-256 `64ef5359a2dae27775caa7f5e590d9d00bf4ca04f966910307fd9797f93ee6a6`.
 Le contrôle des conditions du runtime statique MSVC de l’exécutable reste ouvert.
 
 **English summary.** The pv1 release provides the application and video engine sources
 separately. The binary package includes the video notices. The historical Glance
-library discussed below is used only by the local packaging script. The review of
+library discussed below has been replaced by pv1 in all standard builds. The review of
 the executable’s statically linked MSVC runtime remains open.
 
 ## Périmètre et preuves
@@ -27,9 +27,9 @@ the executable’s statically linked MSVC runtime remains open.
 | Windows | Compilation locale avec [Visual Studio Community 2026](https://visualstudio.microsoft.com/license-terms/vs2026-ga-community/), SDK Windows et runtime MSVC statique en Release. Aucun installateur de SDK ou de compilateur fourni. Vérifier les conditions de redistribution du runtime lié et la [liste Microsoft](https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution) avant diffusion de l’exécutable. |
 | Tests | FFmpeg en ligne de commande sert à produire localement des médias synthétiques. Cet outil et les médias ne sont pas inclus dans le dépôt. |
 
-## Historique de la DLL Glance utilisée par le script local
+## Historique de la DLL Glance des anciens paquets locaux
 
-Le script [portable.ps1](../windows/portable.ps1) vérifie la provenance et l’intégrité
+Avant la version 0.3.3, portable.ps1 vérifiait la provenance et l’intégrité
 des fichiers. La comparaison directe avec le paquet de développement confirme que
 les deux DLL sont identiques. Les empreintes SHA-256 constatées sont les suivantes.
 

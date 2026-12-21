@@ -9,6 +9,7 @@
 #include "Viewer.h"
 #include "Language.h"
 #include "About.h"
+#include "MediaTools.h"
 #include "ShellActions.h"
 #include "Thumbnails.h"
 #include "AdjustmentsDialog.h"
@@ -1987,6 +1988,7 @@ struct Browser {
     }
     void menu(int kind, POINT pos, wstring dir = {}) {
         HMENU m = CreatePopupMenu();
+        MediaTools::Menu tools;
         auto add = [&](int id, const wchar_t *title, bool check = false, bool enabled = true) {
             AppendMenuW(m, MF_STRING | (check ? MF_CHECKED : 0) | (enabled ? 0 : MF_GRAYED), id, title);
         };
@@ -2024,6 +2026,7 @@ struct Browser {
             add(French, L"Français", french);
             add(English, L"English", !french);
             sep();
+            tools.addSettings(m);
             add(Associations, tr(L"Applications par défaut…", L"Default apps…"));
             add(About, tr(L"À propos de Photovisio…", L"About Photovisio…"));
         } else if (kind == Sort) {
@@ -2049,6 +2052,11 @@ struct Browser {
             } else if (kind != Favorite) {
                 if (selection.size()) {
                     add(Open, tr(L"Ouvrir\tEntrée", L"Open\tEnter"));
+                    if (selection.size() == 1) {
+                        const auto &item = items[*selection.begin()];
+                        if (!item.folder && !item.other)
+                            tools.addOpenWith(m, item.file.path, item.video);
+                    }
                     sep();
                     add(Files::Copy, tr(L"Copier\tCtrl+C", L"Copy\tCtrl+C"));
                     add(Files::Cut, tr(L"Couper\tCtrl+X", L"Cut\tCtrl+X"));
@@ -2071,6 +2079,8 @@ struct Browser {
         }
         int id = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, pos.x, pos.y, 0, win, nullptr);
         DestroyMenu(m);
+        if (tools.handle(win, id))
+            return;
         if (id == Unpin)
             toggle(dir);
         else if (id == ShowAll && kind == Options && filter == Catalog::Filter::All)
