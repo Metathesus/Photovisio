@@ -31,6 +31,34 @@ ComPtr<IDropTarget> target(HWND owner, const wstring &directory) {
     return drop;
 }
 
+bool paste(HWND owner, IDataObject *data, const wstring &directory, Undo *undo) {
+    auto drop = target(owner, directory);
+    if (!drop || !data) return false;
+    FORMATETC type{CLIPFORMAT(RegisterClipboardFormatW(CFSTR_PREFERREDDROPEFFECT)), nullptr, DVASPECT_CONTENT, -1,
+                   TYMED_HGLOBAL};
+    STGMEDIUM medium{};
+    DWORD effect = DROPEFFECT_COPY;
+    if (SUCCEEDED(data->GetData(&type, &medium))) {
+        if (auto *p = static_cast<DWORD *>(GlobalLock(medium.hGlobal))) {
+            if (*p == DROPEFFECT_MOVE) effect = DROPEFFECT_MOVE;
+            GlobalUnlock(medium.hGlobal);
+        }
+        ReleaseStgMedium(&medium);
+    }
+    // A clipboard paste is a left-button drop. Omitting the button at DragEnter
+    // triggers Explorer's "Copy here / Move here" menu at the supplied point.
+    const DWORD key = effect == DROPEFFECT_MOVE ? MK_SHIFT : MK_CONTROL;
+    const DWORD requested = effect;
+    if (FAILED(drop->DragEnter(data, key | MK_LBUTTON, {}, &effect)) || !(effect & requested)) {
+        drop->DragLeave();
+        return false;
+    }
+    effect = requested;
+    auto hr = undo ? undo->drop(drop.get(), data, key, {}, &effect, directory)
+                   : drop->Drop(data, key, {}, &effect);
+    return SUCCEEDED(hr);
+}
+
 void perform(HWND owner, Action action, const wstring &directory, const vector<wstring> &paths, const wstring &name,
              Undo *undo) {
     auto warn = [&] {
@@ -41,28 +69,7 @@ void perform(HWND owner, Action action, const wstring &directory, const vector<w
     };
     if (action == Paste) {
         ComPtr<IDataObject> data;
-        auto drop = target(owner, directory);
-        if (!drop || FAILED(OleGetClipboard(data.put())))
-            return warn();
-        FORMATETC type{CLIPFORMAT(RegisterClipboardFormatW(CFSTR_PREFERREDDROPEFFECT)), nullptr, DVASPECT_CONTENT, -1,
-                       TYMED_HGLOBAL};
-        STGMEDIUM medium{};
-        DWORD effect = DROPEFFECT_COPY;
-        if (SUCCEEDED(data->GetData(&type, &medium))) {
-            if (auto *p = static_cast<DWORD *>(GlobalLock(medium.hGlobal))) {
-                if (*p == DROPEFFECT_MOVE)
-                    effect = DROPEFFECT_MOVE;
-                GlobalUnlock(medium.hGlobal);
-            }
-            ReleaseStgMedium(&medium);
-        }
-        DWORD key = effect == DROPEFFECT_MOVE ? MK_SHIFT : MK_CONTROL;
-        if (FAILED(drop->DragEnter(data.get(), key, {}, &effect)) || !effect) {
-            drop->DragLeave();
-            return warn();
-        }
-        if (FAILED(undo ? undo->drop(drop.get(), data.get(), key, {}, &effect, directory)
-                        : drop->Drop(data.get(), key, {}, &effect)))
+        if (FAILED(OleGetClipboard(data.put())) || !paste(owner, data.get(), directory, undo))
             warn();
         return;
     }

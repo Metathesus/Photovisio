@@ -13,10 +13,10 @@ and network shares, switch to full screen and return to the same selection.
 Video playback uses hardware acceleration when available. The interface follows
 the Windows colour scheme and supports English and French.
 
-**[Download Photovisio 0.3.3 for Windows x64](https://github.com/Metathesus/Photovisio/releases/download/v0.3.3/Photovisio-0.3.3-pv1-win64.zip)** · Portable pre-release
+**[Download Photovisio 0.5.1 for Windows x64](https://github.com/Metathesus/Photovisio/releases/download/v0.5.1/Photovisio-0.5.1-pv1-win64.zip)** · Portable pre-release
 
-Extract the ZIP to a writable folder and run `Photovisio.exe`. Keep the included
-`libmpv-2.dll` next to it for video playback. The [release page](https://github.com/Metathesus/Photovisio/releases/tag/v0.3.3)
+Extract the ZIP and run `Photovisio.exe`. Keep the included
+`libmpv-2.dll` next to it for video playback. The [release page](https://github.com/Metathesus/Photovisio/releases/tag/v0.5.1)
 also provides the application source, video engine source and SHA-256 checksums.
 
 | Action | Control |
@@ -26,6 +26,8 @@ also provides the application source, video engine source and SHA-256 checksums.
 | Select a thumbnail or row | Single click |
 | Open selection | Double-click or Enter |
 | Send one file to an editor | Right-click → Open with |
+| Show photo metadata | Right-click → EXIF → Basic metadata or Alt+Enter |
+| Switch displays in full screen | Ctrl+M |
 | Next or previous file in full screen | Space or Backspace |
 | Pause or resume video | Left-click the video |
 | Toggle slideshow | S |
@@ -53,14 +55,25 @@ photos, videos or both. Right-click a thumbnail, a row or the full-screen view a
 choose **Open with**. The editor receives the original. Press **Ctrl+R** to reload
 an edited photo.
 
+## Metadata and ExifTool commands
+
+Basic metadata is built in. For **Full metadata** and batch commands, install
+[ExifTool](https://exiftool.org/) separately. Set its location and name your
+commands under **⚙ → ExifTool commands**. Select photos or videos, then
+**right-click → EXIF**. Review the arguments before confirming. Test on copies
+because Ctrl+Z cannot undo these changes.
+
+Preferences are stored in `%APPDATA%\Photovisio`. First launch imports legacy INI
+files without overwriting an existing profile.
+
 See [build instructions](BUILD.md) for Visual Studio, CMake, pv1 and tests.
 
 ## Credits and licence
 
 Derived from [Glance 0.6.34](https://github.com/wards999/Glance/tree/v0.6.34)
 © 2026 wards999, simon and contributors. Windows changes © 2026 Metathesus and
-contributors, 19–21 December 2026, include the browser, network navigation, media
-controls and artwork. PDF support and the Glance auto-updater are disabled.
+contributors, 19–22 December 2026, include the browser, network navigation, media
+controls and artwork. As of 0.4.0, Photovisio’s source tree excludes the Glance PDF reader and updater.
 
 You may use, modify and redistribute Photovisio under the [GNU GPL version 3](LICENSE),
 without warranty. See [credits](AUTHORS.md) and [third-party notices](THIRD-PARTY-NOTICES.md).

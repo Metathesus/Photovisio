@@ -17,12 +17,12 @@
 #include <vector>
 
 /// Video playback through libmpv (mpv's player engine, built on FFmpeg), in libmpv-2.dll beside
-/// Glance.exe. Like PDFium, the DLL is loaded the first time a video is shown, so it costs nothing
-/// at launch or when viewing pictures, and without it Glance simply doesn't list videos.
+/// Photovisio.exe. The DLL is loaded the first time a video is shown, so it costs nothing
+/// at launch or when viewing pictures, and without it Photovisio simply doesn't list videos.
 ///
 /// mpv draws the video into a child window with its own GPU swap chain and hardware decoding.
-/// Glance keeps all the input: mpv's window lets the mouse through, and the controls (play/pause,
-/// time, timeline, volume) are drawn by Glance in a click-through layered window on top. Pictures
+/// Photovisio keeps all the input: mpv's window lets the mouse through, and the controls (play/pause,
+/// time, timeline, volume) are drawn by Photovisio in a click-through layered window on top. Pictures
 /// above the timeline come from a second, silent mpv that decodes only the nearest keyframe.
 namespace Video {
 
@@ -31,7 +31,7 @@ bool available();
 bool isVideo(const std::wstring& path);
 const std::vector<std::wstring>& extensions();
 
-/// Subtitle languages Glance can prefer: a name for menus, and the codes files use for it.
+/// Subtitle languages Photovisio can prefer: a name for menus, and the codes files use for it.
 struct Language {
     const wchar_t* name;
     std::vector<std::string> codes;  // lowercase: "en", "eng", "english"
@@ -45,7 +45,6 @@ public:
     struct Options {
         bool autoplay = true;
         bool previews = true;
-        bool loopShort = true;
         bool alwaysSubtitles = false;  // otherwise only forced ones (for foreign-language dialogue)
         int subtitleLanguage = 0;      // index into Video::languages()
         int volume = 100;              // where the player starts (the level you last left it at)
@@ -111,20 +110,18 @@ public:
     void scrubRested();  // on kScrubTimer
 
     /// The file name box at the top left (Show filename, or the info in the corner), drawn over
-    /// the video like the controls, since the video window covers what Glance draws. Empty hides it.
+    /// the video like the controls, since the video window covers what Photovisio draws. Empty hides it.
     /// While it shows, the bar doesn't repeat the name above itself.
     void setLabel(const std::wstring& text);
 
-    /// The bar also has Previous File, Next File and Full Screen, which are Glance's to do: after
-    /// mouseDown, takeAction says which was pressed.
-    enum class Action { None, PreviousFile, NextFile, Slideshow, Info, FullScreen };
+    /// The viewer handles these commands after mouseDown.
+    enum class Action { None, PreviousFile, NextFile, Slideshow, Info, NextDisplay, BackToBrowser };
     Action takeAction() { return std::exchange(action_, Action::None); }
     void setSlideshow(bool on) {
         if (on == slideshow_) return;
         slideshow_ = on;
         if (controlsVisible_) drawControls();
     }
-    void setFullScreen(bool on) { fullScreen_ = on; }  // for the full screen button's picture
 
     /// "1920 x 1080  -  1:32:10" for the title bar.
     std::wstring describe() const;
@@ -202,10 +199,9 @@ private:
     bool hovering_ = false;
     POINT hover_{};
     RECT barRect_{}, trackRect_{}, playRect_{}, muteRect_{}, ccRect_{}, volumeRect_{};
-    RECT previousRect_{}, nextRect_{}, slideRect_{}, infoRect_{}, fullRect_{};
+    RECT previousRect_{}, nextRect_{}, slideRect_{}, displayRect_{}, infoRect_{}, backRect_{};
     bool slideshow_ = false;
     Action action_ = Action::None;
-    bool fullScreen_ = false;
     bool volumeDragging_ = false;
     void setVolumeAt(int x);
     std::wstring toast_;

@@ -1,5 +1,5 @@
 // Writes photo-like test images (smooth gradients plus sensor-style noise, so JPEGs come out at
-// realistic sizes) for timing Glance against other viewers.
+// realistic sizes) for timing Photovisio against other viewers.
 //
 //   make-test-images <folder>
 

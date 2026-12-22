@@ -1,9 +1,5 @@
-// Explorer thumbnails for videos: a frame a tenth of the way in, decoded by mpv (the libmpv-2.dll
-// beside this DLL), so any video Glance plays gets one, even those Windows can't read.
-//
-// Explorer hands us the file as a stream, which only the thread it gave it to may use. mpv reads
-// on threads of its own, so each read is passed to the thread that asked for the thumbnail and
-// answered there.
+// Photovisio uses the same libmpv-2.dll for video thumbnails and playback.
+// Keep IStream access on the requesting thread while mpv reads from its own threads.
 
 #include "VideoThumbnail.h"
 
@@ -24,7 +20,7 @@
 
 namespace {
 
-// From mpv's stream_cb.h: mpv reads a "glance://" address through these.
+// From mpv's stream_cb.h: mpv reads a "photovisio://" address through these.
 struct StreamCallbacks {
     void* cookie;
     int64_t (*read)(void* cookie, char* buffer, uint64_t size);
@@ -182,10 +178,10 @@ bool takeFrame(const Api* mpv, Bridge* bridge, UINT side, std::vector<uint8_t>& 
     mpv_render_context* context = nullptr;
     mpv_render_param create[] = {{MPV_RENDER_PARAM_API_TYPE, const_cast<char*>(MPV_RENDER_API_TYPE_SW)},
                                  {MPV_RENDER_PARAM_INVALID, nullptr}};
-    bool ok = mpv->initialize(handle) >= 0 && mpv->addStream(handle, "glance", bridge, openStream) >= 0 &&
+    bool ok = mpv->initialize(handle) >= 0 && mpv->addStream(handle, "photovisio", bridge, openStream) >= 0 &&
               mpv->renderCreate(&context, handle, create) >= 0;
     if (ok) {
-        const char* load[] = {"loadfile", "glance://video", nullptr};
+        const char* load[] = {"loadfile", "photovisio://video", nullptr};
         mpv->command(handle, load);
         ok = waitFor(mpv, handle, MPV_EVENT_FILE_LOADED, deadline);
     }

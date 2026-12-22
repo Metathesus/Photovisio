@@ -1,7 +1,11 @@
-// Photovisio v0.3 regression checks. Optional argument: the three-media fixture from portable.ps1 -MediaTests.
+// Photovisio regression checks. Optional argument: the three-media fixture from portable.ps1 -MediaTests.
 #include "Thumbnails.h"
 #include "MediaBar.h"
+#include "Displays.h"
 #include "MediaTools.h"
+#include "ExifTool.h"
+#include "Language.h"
+#include "FileTypes.h"
 #include "Network.h"
 #include "Editing.h"
 #include "Common.h"
@@ -9,10 +13,14 @@
 #include "FileCommands.h"
 #include "ShellActions.h"
 #include <ole2.h>
+#include <shlwapi.h>
 #include <cstdio>
 #include <objbase.h>
 #include <algorithm>
 using namespace std;
+
+int orientationFailures();
+bool checkDialogs(const wstring& directory);
 
 int wmain(int argc, wchar_t **argv) {
     // Explicit, read-only integration check. Never initiated by the regular test suite.
@@ -31,12 +39,48 @@ int wmain(int argc, wchar_t **argv) {
         CoUninitialize();
         return status || announced != int(devices.size()) ? 1 : 0;
     }
-    int failures = 0;
+    int failures = orientationFailures();
     auto check = [&](bool ok, const char *label) {
         printf("%s %s\n", ok ? "OK" : "FAIL", label);
         if (!ok)
             ++failures;
     };
+    // Build the real Win32 menus, without executing a command or reading a user's INI.
+    const bool savedLanguage = french;
+    wchar_t localExe[MAX_PATH]{};
+    GetModuleFileNameW(nullptr, localExe, MAX_PATH);
+    auto menuLabels = [&](bool available, int basic, vector<wstring> files) {
+        HMENU parent = CreatePopupMenu();
+        ExifTool::Menu menu;
+        menu.append(parent, move(files), basic,
+                    {available ? localExe : L"", {{L"A & B", L"-a"}, {L"Dates", L"-s"}}});
+        vector<wstring> labels;
+        if (GetMenuItemCount(parent)) {
+            wchar_t label[256]{};
+            GetMenuStringW(parent, 0, label, 256, MF_BYPOSITION);
+            labels.emplace_back(label);
+            auto child = GetSubMenu(parent, 0);
+            for (int i = 0; i < GetMenuItemCount(child); ++i) {
+                GetMenuStringW(child, i, label, 256, MF_BYPOSITION);
+                labels.emplace_back(label);
+            }
+            if (basic && menu.files.size() == 1) check(GetMenuItemID(child, 0) == UINT(basic), "built-in EXIF action");
+        }
+        DestroyMenu(parent);
+        return labels;
+    };
+    french = true;
+    check(menuLabels(false, 42, {L"a.jpg"}) == vector<wstring>{L"EXIF", L"Métadonnées de base\tAlt+Entrée"} &&
+          menuLabels(false, 0, {L"a.mp4"}).empty() && menuLabels(false, 42, {L"a.jpg",L"b.jpg"}).empty(),
+          "basic EXIF without ExifTool, no empty submenu");
+    check(menuLabels(true, 42, {L"a.jpg"}) == vector<wstring>{L"EXIF", L"Métadonnées de base\tAlt+Entrée",
+          L"Métadonnées complètes", L"", L"A && B", L"Dates", L"", L"Gérer les commandes…"},
+          "unified EXIF menu and custom command order");
+    french = false;
+    const vector<wstring> external{L"EXIF", L"Full metadata", L"", L"A && B", L"Dates", L"", L"Manage commands…"};
+    check(menuLabels(true, 0, {L"a.mp4"}) == external && menuLabels(true, 42, {L"a.jpg",L"b.jpg"}) == external,
+          "English EXIF menu for video and multiple files");
+    french = savedLanguage;
     using MediaTools::Editor;
     using MediaTools::Scope;
     const vector<Editor> editors = {
@@ -50,6 +94,16 @@ int wmain(int argc, wchar_t **argv) {
               !MediaTools::launch({L"Invalid", LR"(C:\test.cmd)"}, L"C:\\test.jpg") &&
               !MediaTools::launch(editors[0], L"bad\"argument"),
           "reject invalid editor or file argument");
+    const auto m1 = reinterpret_cast<HMONITOR>(UINT_PTR(1));
+    const auto m2 = reinterpret_cast<HMONITOR>(UINT_PTR(2));
+    const auto m3 = reinterpret_cast<HMONITOR>(UINT_PTR(3));
+    const Displays::Screens screens{{m1, L"a", L"A", false}, {m2, L"b", L"B", true}, {m3, L"c", L"C", false}};
+    check(Displays::choose(screens, L"", m3) == m3 && Displays::choose(screens, L"primary", m3) == m2 &&
+              Displays::choose(screens, L"a", m3) == m1 && Displays::choose(screens, L"missing", m3) == m3 &&
+              Displays::choose(screens, L"missing", nullptr) == m2,
+          "display automatic, primary, fixed and disconnected fallback");
+    check(Displays::next(screens, m1) == m2 && Displays::next(screens, m2) == m3 &&
+              Displays::next(screens, m3) == m1, "cycle through displays");
     for (auto dpi : {96u, 120u, 144u, 168u, 192u}) {
         MediaBar bar(1920, 1080, dpi);
         bool aligned = bar.bounds.left == 0 && bar.bounds.right == 1920 && bar.bounds.bottom == 1080 &&
@@ -60,7 +114,11 @@ int wmain(int argc, wchar_t **argv) {
         }
         for (int i = 1; i < 12; ++i)
             aligned = aligned && bar.photo(i).left >= bar.photo(i - 1).right;
-        check(aligned, "dock, common commands and slide button at display scale");
+        MediaBar multi(640, 480, dpi, true);
+        RECT hidden = bar.displayButton(), photo = multi.photo(12), video = multi.displayButton();
+        check(aligned && IsRectEmpty(&hidden) && EqualRect(&photo, &video) &&
+                  multi.photo(9).right <= photo.left && photo.right == multi.photo(10).left,
+              "dock, common commands and display switch at display scale");
     }
     const wstring host = LR"(\\media-server)", docs = host + L"\\Documents";
     auto chain = Network::ancestors(docs + L"\\Photos");
@@ -71,16 +129,14 @@ int wmain(int argc, wchar_t **argv) {
     check(Network::visibleShare(L"Documents", 0) && !Network::visibleShare(L"Admin$", 0) &&
               !Network::visibleShare(L"IPC$", 3) && !Network::visibleShare(L"Printer", 1),
           "filter administrative shares");
-    Settings s;
-    check(!s.loop && !s.escapeCloses && !s.videoLoopShort && !s.includePdfs, "navigation defaults");
     auto dir = L"\\\\server\\Photos";
     auto a = childPath(dir, L"photo2.jpg"), b = childPath(dir, L"photo10.jpg");
     check(childPath(L"C:\\", L"x.jpg") == L"C:\\x.jpg" && Navigator::folderOf(a) == dir, "drive root and UNC");
     vector<FileEntry> entries{{b}, {a}};
     Navigator::sortEntries(entries, SortOrder::Name, false);
     Navigator nav;
-    nav.wraps = s.loop;
     nav.setFiles(entries, a);
+    check(!nav.move(-1) && !nav.at(-1) && !nav.at(2), "stop at folder boundaries");
     check(nav.index() == 0 && nav.move(1) && *nav.current() == b && !nav.move(1) && *nav.current() == b,
           "natural order, no wrap");
     if (argc > 1) {
@@ -148,13 +204,70 @@ int wmain(int argc, wchar_t **argv) {
         check(MediaTools::saveEditors(ini, {}) && MediaTools::loadEditors(ini).empty() &&
                   GetPrivateProfileIntW(L"Explorer", L"Test", 0, ini.c_str()) == 42,
               "empty editor list persists and other settings survive");
+        auto profile = childPath(dir,L"Roaming");
+        CreateDirectoryW(profile.c_str(),nullptr);
+        if (argc > 3 && wstring(argv[3]) == L"--dialogs") check(checkDialogs(profile),"desktop dialogs");
+        auto legacy = childPath(dir,L"Photovisio.ini"), migrated = childPath(profile,L"Photovisio.ini");
+        CopyFileW(ini.c_str(),legacy.c_str(),TRUE);
+        WritePrivateProfileStringW(L"Photovisio", L"SlideshowSeconds", L"17", legacy.c_str());
+        importPreferences(dir,profile);
+        WritePrivateProfileStringW(L"Explorer",L"Test",L"24",migrated.c_str());
+        importPreferences(dir,profile);
+        check(GetPrivateProfileIntW(L"Explorer",L"Test",0,migrated.c_str()) == 24 &&
+              GetPrivateProfileIntW(L"Photovisio",L"SlideshowSeconds",0,migrated.c_str()) == 17 &&
+              GetPrivateProfileIntW(L"Explorer",L"Test",0,legacy.c_str()) == 42, "migrate preferences once");
+        // Simulate the per-user registry in a unique key. No shell or real default-app changes.
+        auto scratch = L"Software\\Photovisio-Test-" + to_wstring(GetCurrentProcessId()) + L"-" + to_wstring(GetTickCount64());
+        HKEY root{};
+        DWORD disposition = 0;
+        if (RegCreateKeyExW(HKEY_CURRENT_USER,scratch.c_str(),0,nullptr,0,KEY_ALL_ACCESS,nullptr,&root,&disposition) ||
+            disposition != REG_CREATED_NEW_KEY) return 1;
+        wstring failed;
+        vector<FileTypes::Type> types{{L"jpg",false,true},{L"png",false,false},{L"mp4",true,true}};
+        check(!FileTypes::apply(root,types,failed) && FileTypes::listed(root,L"jpg") &&
+              !FileTypes::listed(root,L"png") && FileTypes::listed(root,L"mp4"), "register only selected file types");
+        types[0].selected = false;
+        types[1].selected = true;
+        check(!FileTypes::apply(root,types,failed) && !FileTypes::listed(root,L"jpg") &&
+              FileTypes::listed(root,L"png") && FileTypes::listed(root,L"mp4"), "change registration without clearing other types");
+        RegCloseKey(root);
+        check(!RegDeleteTreeW(HKEY_CURRENT_USER, scratch.c_str()), "remove isolated registration test");
+        auto configPath = childPath(profile,L"ExifTool.ini");
+        auto config = ExifTool::load(configPath);
+        config.commands.push_back({L"Vérifier Noël",L"-DateTimeOriginal"});
+        check(config.commands.size() == 3 && ExifTool::save(configPath,config) &&
+              ExifTool::load(configPath).commands == config.commands, "named ExifTool commands and quoting persist");
         auto src = childPath(dir, L"source.jpg"), dupe = childPath(dir, L"copy.jpg"),
              dst = childPath(dir, L"Destination");
         auto fixture = childPath(argv[1], L"01.jpg");
+        if (argc > 2 && wstring(argv[2]) == L"--exif" && config.commands.size() == 3) {
+            auto first = childPath(profile,L"Été & 20231231_105917.jpg");
+            auto second = childPath(profile,L"été 20231231_105917.jpg");
+            CopyFileW(fixture.c_str(),first.c_str(),TRUE);
+            CopyFileW(fixture.c_str(),second.c_str(),TRUE);
+            auto dates = ExifTool::run(config.exe,config.commands[1].args,{first,second});
+            auto info = ExifTool::run(config.exe,L"-G1 -a -s",{first});
+            auto rename = ExifTool::run(config.exe,config.commands[0].args,{first,second});
+            check(dates.code == 0 && info.code == 0 && info.output.find(L"2023:12:31 10:59:17") != wstring::npos,
+                  "ExifTool dates and file info on temporary photos");
+            check(rename.code == 0 && PathFileExistsW(childPath(profile,L"20231231_105917.jpg").c_str()) &&
+                  PathFileExistsW(childPath(profile,L"20231231_105917-1.jpg").c_str()),
+                  "ExifTool batch rename with Unicode and collision suffix");
+            auto videoFile = childPath(profile,L"20240123_125001.mp4");
+            CopyFileW(childPath(argv[1],L"02.mp4").c_str(),videoFile.c_str(),TRUE);
+            auto videoDates = ExifTool::run(config.exe,config.commands[1].args,{videoFile});
+            auto videoInfo = ExifTool::run(config.exe,L"-TrackCreateDate -TrackModifyDate",{videoFile});
+            check(videoDates.code == 0 && videoInfo.code == 0 &&
+                  videoInfo.output.find(L"2024:01:23 12:50:01") != wstring::npos,"ExifTool dates on temporary MP4");
+            if (failures) {
+                for (auto r : {&dates,&info,&rename})
+                    for (auto ch : r->output) putchar(ch > 127 ? '?' : char(ch));
+            }
+        }
         if (!CopyFileW(fixture.c_str(), src.c_str(), TRUE) || !CopyFileW(fixture.c_str(), dupe.c_str(), TRUE) ||
             !CreateDirectoryW(dst.c_str(), nullptr))
             return 1;
-        auto decoded = Decoder().decode(src, 0, {}, -1, false);
+        auto decoded = Decoder().decode(src, 0, {});
         auto exported = childPath(dir, L"export.png");
         check(decoded && !Editing::save(*decoded, src, GUID_ContainerFormatPng, 90, src) &&
                   Editing::save(*decoded, exported, GUID_ContainerFormatPng, 90, src) &&
@@ -167,6 +280,17 @@ int wmain(int argc, wchar_t **argv) {
               "identical contents");
         check(Catalog::duplicates(files, [] { return true; }).groups == 0, "cancel duplicate search");
         Files::Undo undo;
+        ComPtr<IShellItem> pasteItem;
+        ComPtr<IDataObject> pasteData;
+        check(SUCCEEDED(SHCreateItemFromParsingName(exported.c_str(), nullptr, IID_IShellItem,
+                                                     reinterpret_cast<void **>(pasteItem.put()))) &&
+              SUCCEEDED(pasteItem->BindToHandler(nullptr, BHID_DataObject, IID_IDataObject,
+                                                 reinterpret_cast<void **>(pasteData.put()))) &&
+              Files::paste(nullptr,pasteData.get(),dst,&undo) && undo.copies &&
+              PathFileExistsW(childPath(dst,L"export.png").c_str()) && PathFileExistsW(exported.c_str()),
+              "paste copies immediately and preserves source");
+        pasteItem.reset();
+        pasteData.reset();
         auto names = Files::numbered({src, dupe}, L"Été");
         check(names.size() == 2 && names[0].second.ends_with(L"Été_001.jpg") && Files::applyNames(names),
               "batch rename");

@@ -39,10 +39,8 @@ public:
     void first() { index_ = 0; }
     void last() { index_ = files_.empty() ? 0 : files_.size() - 1; }
 
-    /// The file `offset` places away, following the wrap setting.
+    /// The file `offset` places away, or null beyond either end.
     const std::wstring* at(int offset) const;
-
-    bool wraps = true;
 
 private:
     std::vector<FileEntry> files_;

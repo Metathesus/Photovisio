@@ -22,6 +22,18 @@ Put FFmpeg on PATH for generated test media, or omit `-MediaTests` for basic tes
 Both modes build the portable app in `dist/Photovisio` and create a ZIP and SHA-256
 sidecar. Personal settings and caches are excluded.
 
+Si Photovisio est en cours d’utilisation, ajoutez `-SideBySide` pour installer
+la version compilée dans un dossier distinct. Use `-SideBySide` to keep the
+running application untouched and stage the build in a versioned folder.
+
+Le paramètre facultatif `-ExifTests` nécessite FFmpeg et ExifTool. Il vérifie
+les deux commandes fournies sur des copies temporaires. `-DialogTests`
+nécessite FFmpeg et une session Windows interactive. Il teste les fenêtres
+de réglage sans modifier les applications par défaut.
+
+Use `-ExifTests` with FFmpeg and ExifTool for the bundled commands on temporary
+files. `-DialogTests` requires FFmpeg and an interactive Windows desktop.
+
 ## Moteur vidéo · Video engine
 
 La première compilation récupère le [ZIP de référence pv1](https://github.com/Metathesus/Photovisio/releases/download/v0.3.2/Photovisio-0.3.2-pv1-win64.zip)
@@ -30,13 +42,13 @@ sont extraits dans `runtime/pv1`. Les compilations suivantes réutilisent ces fi
 hors ligne. [Le script CMake](windows/video-pv1.cmake) vérifie la DLL et les notices
 à chaque compilation. En cas d’erreur d’intégrité, déplacez ce cache puis recompilez.
 Pour reconstruire la DLL, suivez le README de
-[l’archive des sources pv1](https://github.com/Metathesus/Photovisio/releases/download/v0.3.3/Photovisio-pv1-dependencies-source.zip).
+[l’archive des sources pv1](https://github.com/Metathesus/Photovisio/releases/download/v0.5.1/Photovisio-pv1-dependencies-source.zip).
 Le moteur est identique à celui de la version 0.3.2.
 
 The first build downloads and verifies the pinned 0.3.2 portable archive, extracting
 only the pv1 video DLL and its notices. Further builds verify and reuse `runtime/pv1`
 offline, including after clearing `build`. To rebuild the engine, see the README in
-[the matching pv1 sources](https://github.com/Metathesus/Photovisio/releases/download/v0.3.3/Photovisio-pv1-dependencies-source.zip).
+[the matching pv1 sources](https://github.com/Metathesus/Photovisio/releases/download/v0.5.1/Photovisio-pv1-dependencies-source.zip).
 A rebuild may have a different digest. Test it separately from the pinned cache.
 
 ## CMake
@@ -45,7 +57,7 @@ Dans un terminal développeur / In a developer shell
 
 ```powershell
 cmake -S windows -B build -A x64
-cmake --build build --config Release --target Photovisio glance-tests photovisio-tests --parallel 4
+cmake --build build --config Release --target Photovisio photovisio-tests --parallel 4
 ctest --test-dir build -C Release --output-on-failure
 ```
 

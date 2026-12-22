@@ -1,6 +1,7 @@
 #include "Language.h"
 #include "Settings.h"
 #include "Video.h"
+#include "Ui.h"
 #include "MediaBar.h"
 
 #include "Navigator.h"
@@ -22,7 +23,7 @@
 
 namespace {
 
-// The libmpv functions Glance uses, looked up at run time so there's nothing to link against and
+// The libmpv functions Photovisio uses, looked up at run time so there's nothing to link against and
 // the DLL only loads when a video is shown.
 struct Api {
     decltype(&mpv_create) create;
@@ -143,8 +144,8 @@ struct PreviewResult {
     std::vector<uint8_t> pixels;
 };
 
-constexpr wchar_t kSurfaceClass[] = L"GlanceVideoSurface";
-constexpr wchar_t kOverlayClass[] = L"GlanceVideoOverlay";
+constexpr wchar_t kSurfaceClass[] = L"PhotovisioVideoSurface";
+constexpr wchar_t kOverlayClass[] = L"PhotovisioVideoOverlay";
 constexpr int kOverlayHeight = 300;   // DIPs: the bar plus room for a picture above it
 constexpr int kPreviewWidth = 220;    // DIPs
 constexpr int kPreviewBuckets = 300;  // pictures per video, at most
@@ -152,7 +153,7 @@ constexpr int kPreviewBuckets = 300;  // pictures per video, at most
 LRESULT CALLBACK passThroughProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
     switch (message) {
     case WM_NCHITTEST:
-        return HTTRANSPARENT;  // the mouse belongs to Glance's window underneath
+        return HTTRANSPARENT;  // the mouse belongs to Photovisio's window underneath
     case WM_ERASEBKGND: {
         RECT client;
         GetClientRect(hwnd, &client);
@@ -270,7 +271,7 @@ bool VideoPlayer::start() {
     // mpv prepares its GPU shaders on first use; kept on disk, the next start skips that
     // (about 0.15 s off every first video).
     std::string shaderCache;
-    if (const auto folder = dataFile(L"mpv-cache"); !folder.empty()) {
+    if (const auto folder = cacheFolder(L"mpv-cache"); !folder.empty()) {
         CreateDirectoryW(folder.c_str(), nullptr);
         shaderCache = utf8(folder);
     }
@@ -282,7 +283,7 @@ bool VideoPlayer::start() {
                 {"idle", "yes"},
                 {"keep-open", "yes"},             // stay on the last frame at the end
                 {"pause", "yes"},
-                {"input-default-bindings", "no"}, // Glance handles every key and click
+                {"input-default-bindings", "no"}, // Photovisio handles every key and click
                 {"input-vo-keyboard", "no"},
                 {"input-cursor-passthrough", "yes"},
                 {"cursor-autohide", "no"},
@@ -296,7 +297,7 @@ bool VideoPlayer::start() {
                 {"volume", std::to_string(std::clamp(options_.volume, 0, 100)).c_str()},
                 {"mute", options_.muted ? "yes" : "no"},
                 // Subtitle files beside the video load even when named "Movie.en.srt" and the
-                // like, or kept in a Subs folder. Which one shows is Glance's choice (chooseSubtitles).
+                // like, or kept in a Subs folder. Which one shows is Photovisio's choice (chooseSubtitles).
                 {"sub-auto", "fuzzy"},
                 {"sub-file-paths", "subs;Subs;subtitles;Subtitles"}});
     if (!shaderCache.empty()) applyOptions(mpv, handle, {{"gpu-shader-cache-dir", shaderCache.c_str()}});
@@ -428,11 +429,6 @@ bool VideoPlayer::handleEvents() {
                 looseSeeking_ = format == "mpegts" || format == "mpeg";
                 trace(("video format " + format + (looseSeeking_ ? " (seeks loosely)" : "")).c_str());
                 mpv->setPropertyString(static_cast<mpv_handle*>(mpv_), "hr-seek-demuxer-offset", looseSeeking_ ? "0.5" : "0");
-            }
-            // Short silent clips (phone "live" videos and the like) loop, like GIFs.
-            const bool silent = stringProperty("current-tracks/audio/id").empty();
-            if (options_.loopShort && silent && duration_ > 0 && duration_ < 30) {
-                mpv->setPropertyString(static_cast<mpv_handle*>(mpv_), "loop-file", "inf");
             }
             // Warm the picture decoder, so the first hover over the timeline is quick too.
             if (options_.previews && duration_ > 0) requestPreview(duration_ / 2);
@@ -585,7 +581,7 @@ void VideoPlayer::drawLabel() {
     const UINT dpi = GetDpiForWindow(parent_);
     const float s = dpi / 96.0f;
     if (labelDpi_ != dpi) {
-        // As Glance draws it over pictures: monospaced, so the lines line up.
+        // As Photovisio draws it over pictures: monospaced, so the lines line up.
         labelFormat_.reset();
         dwrite_->CreateTextFormat(L"Consolas", nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
                                   DWRITE_FONT_STRETCH_NORMAL, 13 * s, L"", labelFormat_.put());
@@ -711,10 +707,12 @@ bool VideoPlayer::mouseDown(POINT point) {
         action_ = Action::NextFile;
     } else if (PtInRect(&slideRect_, point)) {
         action_ = Action::Slideshow;
+    } else if (PtInRect(&displayRect_, point)) {
+        action_ = Action::NextDisplay;
     } else if (PtInRect(&infoRect_, point)) {
         action_ = Action::Info;
-    } else if (PtInRect(&fullRect_, point)) {
-        action_ = Action::FullScreen;
+    } else if (PtInRect(&backRect_, point)) {
+        action_ = Action::BackToBrowser;
     } else if (PtInRect(&muteRect_, point)) {
         toggleMute();
     } else if (PtInRect(&ccRect_, point)) {
@@ -1045,17 +1043,18 @@ void VideoPlayer::drawControls() {
         dibHeight_ = height;
     }
 
-    const MediaBar bar(width, client.bottom, dpi);
+    const MediaBar bar(width, client.bottom, dpi, GetSystemMetrics(SM_CMONITORS) > 1);
     barRect_ = bar.bounds;
     previousRect_ = bar.slot(0);
     nextRect_ = bar.slot(1);
     slideRect_ = bar.slot(2);
     playRect_ = bar.slot(3);
     infoRect_ = bar.slot(-2);
-    fullRect_ = bar.slot(-1);
+    displayRect_ = bar.displayButton();
+    backRect_ = bar.slot(-1);
     int middle = (barRect_.top + barRect_.bottom) / 2;
     const int gap = bar.button / 4;
-    int right = infoRect_.left;
+    int right = bar.multiple ? displayRect_.left : infoRect_.left;
     volumeRect_ = {};
     if (width >= 630 * s) {
         volumeRect_ = {right - gap - int(80*s), barRect_.top, right - gap, barRect_.bottom};
@@ -1093,14 +1092,15 @@ void VideoPlayer::drawControls() {
     if (controlsVisible_) {
     panel->SetColor(D2D1::ColorF(0.07f, 0.07f, 0.08f, 0.92f));
     target_->FillRectangle(local(barRect_), panel.get());
-    for (const RECT* button : {&previousRect_, &playRect_, &nextRect_, &slideRect_, &infoRect_, &fullRect_}) {
+    for (const RECT* button : {&previousRect_, &playRect_, &nextRect_, &slideRect_, &displayRect_, &infoRect_, &backRect_}) {
         if (PtInRect(button, hover_)) target_->FillRoundedRectangle(D2D1::RoundedRect(local(*button), 6 * s, 6 * s), accent.get());
     }
     target_->DrawText(L"\xE892", 1, iconFormat_.get(), local(previousRect_), white.get());  // previous file
     target_->DrawText(L"\xE893", 1, iconFormat_.get(), local(nextRect_), white.get());      // next file
     MediaBar::screen(target_.get(), local(slideRect_), white.get(), slideshow_);
+    if (bar.multiple) MediaBar::displays(target_.get(), local(displayRect_), white.get());
     target_->DrawText(L"\xE946", 1, iconFormat_.get(), local(infoRect_), white.get());
-    target_->DrawText(fullScreen_ ? L"\xE73F" : L"\xE740", 1, iconFormat_.get(), local(fullRect_), white.get());
+    target_->DrawText(L"\xE73F", 1, iconFormat_.get(), local(backRect_), white.get());
     const wchar_t* playGlyph = isPaused || ended_ ? L"\xE768" : L"\xE769";
     target_->DrawText(playGlyph, 1, iconFormat_.get(), local(playRect_), white.get());
     // The speaker shows the level: muted, then one to three waves.
@@ -1431,8 +1431,7 @@ void VideoPlayer::showTrackMenu() {
     }
     POINT corner{ccRect_.left, ccRect_.top};
     ClientToScreen(parent_, &corner);
-    const int chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_BOTTOMALIGN | TPM_LEFTALIGN | TPM_RIGHTBUTTON, corner.x,
-                                      corner.y, 0, parent_, nullptr);
+    const int chosen = Ui::popup(parent_, menu, corner.x, corner.y, TPM_BOTTOMALIGN | TPM_LEFTALIGN);
     DestroyMenu(menu);
     if (chosen) trackCommand(chosen);
 }

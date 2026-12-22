@@ -4,7 +4,6 @@
 #include "Navigator.h"
 #include "Pipeline.h"
 #include "Settings.h"
-#include "ParameterStore.h"
 #include "Video.h"
 
 #include <d2d1_1.h>
@@ -42,13 +41,15 @@ public:
     ~Viewer();
 
     bool create();
+    void beginViewing(HMONITOR automatic);
     /// Starts decoding straight away, before the window is shown or the GPU is set up.
     void open(const std::vector<std::wstring>& paths);
-    void show(int showCommand);
+    void show();
     void browse(std::vector<FileEntry> files, const std::wstring& path, SortOrder order, bool descending);
     std::function<void(const std::wstring&, SortOrder, bool)> onReturn;
     HWND window() const { return hwnd_; }
-    static bool registerTypes();
+    int interval() const { return settings_.slideshowSeconds; }
+    void setInterval(int seconds);
     bool folderChanged() const { return changed_; }
     void invalidateFile(const std::wstring& path);
     void setOrder(SortOrder order, bool descending) {
@@ -81,26 +82,17 @@ private:
     std::wstring overlayText() const;
     /// The full info panel: switched on, or the mouse is in the top-left corner (if Settings allows).
     bool showingFullInfo() const { return settings_.showInfo || cornerInfo_; }
-    /// A few seconds' note at the top ("Resuming from page 12").
+    /// Brief message at the top of the viewer.
     void showNotice(const std::wstring& text);
     void drawNotice();
-    /// Between two PDFs (after the last page going forward, before the first going back): a blank
-    /// page with both covers in reading order, the one you're heading to large, this one small.
-    void drawEndPage();
-    /// A PDF's first screen on the GPU, if it's decoded at `request`; `load` asks for it if not.
-    std::shared_ptr<GpuImage> pdfCover(const std::wstring& path, const DecodeRequest& request, bool load);
-    void drawGpuImage(const GpuImage& image, const D2D1_RECT_F& rect, float opacity = 1.0f);
     bool ensureText();
-    /// Bottom-left note for a page that's taking a while, so it never looks frozen.
+    /// Bottom-left note for an image that's taking a while, so it never looks frozen.
     void drawBusyNote();
     std::shared_ptr<GpuImage> upload(const Decoded& image);
     std::shared_ptr<GpuImage> gpuFor(const DecodeKey& key, const std::shared_ptr<Decoded>& image);
     void forgetGpu(const std::wstring& path);
 
     // Images
-    DecodeKey keyFor(const std::wstring& path, UINT frame, const DecodeRequest& request) const;
-    int pdfLayout() const;
-    bool showingPdf() const;
     void showCurrent();
     void show(const DecodeKey& key, const std::shared_ptr<Decoded>& image, bool resetView);
     void onDecoded(std::unique_ptr<DecodeResult> result);
@@ -111,12 +103,7 @@ private:
     DecodeRequest openingRequest() const;
     void scanFolder(const std::wstring& folder, const std::wstring& selected);
     void go(int delta);
-    void showEndPage(int side);
     void goToFile(int delta);
-    /// The next (side 1) or previous (side -1) file, if it's another PDF and the page between PDFs is on.
-    const std::wstring* neighbourPdf(int side) const;
-    /// Puts the zoom and position on screen into pdfPlace_, if Settings remembers them.
-    void rememberPdfView();
 
     // View geometry (all in device pixels; "image" coordinates are oriented full-resolution pixels)
     void viewSize(double& width, double& height) const;
@@ -136,12 +123,11 @@ private:
     D2D1_MATRIX_3X2_F orientation() const;
     D2D1_MATRIX_3X2_F imageTransform() const;
 
-    // Hold to zoom, and keeping the zoom when turning PDF pages
+    // Hold to zoom
     bool holdToZoomEnabled() const;
     void beginMagnify();
     void followMagnifier(POINT point);
     void endMagnify();
-    void carryZoomForPageTurn(bool forward);
 
     // Editing
     void setAdjustments(const Adjustments& adjustments);
@@ -156,7 +142,7 @@ private:
     void stopAnimation();
     void showAnimationFrame();
 
-    // Multi-page TIFFs (PDF pages turn with go())
+    // Multi-page TIFFs
     void changePage(int delta);
     bool hasPages() const;
 
@@ -184,7 +170,9 @@ private:
     void clearParameters();
 
     // Window, menu and commands
-    void setFullScreen(bool on);
+    void placeOnDisplay(HMONITOR monitor);
+    HMONITOR automaticDisplay_ = nullptr;
+    HMONITOR temporaryDisplay_ = nullptr;
     void updateTitle();
     void showContextMenu(int x, int y);
     void command(int id);
@@ -206,8 +194,6 @@ private:
     Settings settings_;
     SortOrder appliedSort_ = SortOrder::Name;
     bool appliedDescending_ = false;
-    int appliedPdfLayout_ = 0;
-    bool appliedIncludePictures_ = true, appliedIncludeVideos_ = true, appliedIncludePdfs_ = true;
     /// Creating the Direct3D device loads the GPU driver, which is slow; it starts on another
     /// thread the moment the app does, in parallel with the window and the first decode.
     std::future<ComPtr<ID3D11Device>> pendingDevice_;
@@ -248,26 +234,8 @@ private:
     UINT requestedLevel_ = 0;
     std::vector<DecodeKey> prefetchKeys_;
     int direction_ = 1;
-    UINT frame_ = 0;  // which page or spread of a PDF
-    // The PDF being read, kept apart from the picture so a page that fails to render doesn't
-    // lose your place: you can still turn to the next one.
-    std::wstring pdfPath_;
-    PdfPlaces::Place pdfPlace_;  // where you are in it, remembered when you leave
-    UINT pdfScreens_ = 0;
-    // How the next file shown was reached: 1 moving on to it, -1 moving back, 0 opened directly.
-    // A PDF opens where you left it only when opened directly; moved to, it opens at its first
-    // page (or, moving back, its last).
-    int arrival_ = 0;
-    // The page between a PDF and the file next to it: 1 after this file (a PDF's last screen, or a
-    // photo or movie with a PDF next), -1 before it, else 0.
-    int endPage_ = 0;
-    bool endLeftVideo_ = false;    // it replaced a movie, which comes back if you go back
-    D2D1_RECT_F endButton_{};      // its Next (or Previous) document button, where last drawn; empty if none
-    bool endButtonHover_ = false;
-    bool restorePdfView_ = false;  // arriving at a PDF: open at the zoom remembered in pdfPlace_
-    bool announceResume_ = false;  // ...and say which page it's resuming from
+    UINT frame_ = 0;  // Current page of a multi-page image.
     std::wstring notice_;
-    std::vector<DecodeKey> coverKeys_;  // the pictures the end page asked for (both sides)
 
     ZoomMode zoomMode_ = ZoomMode::Fit;
     double zoom_ = 1;      // device pixels per full-resolution pixel
@@ -292,11 +260,6 @@ private:
     double savedCenterX_ = 0;
     double savedCenterY_ = 0;
     ZoomMode savedMode_ = ZoomMode::Fit;
-
-    bool carryZoom_ = false;
-    double carriedZoom_ = 1;
-    bool carryRight_ = false;
-    bool carryBottom_ = false;
 
     Adjustments adjustments_;
     Levels levels_;
@@ -333,7 +296,5 @@ private:
     bool videoPressed_ = false;  // a click on the picture (not the controls) is under way
     bool keyRepeating_ = false;  // during a WM_KEYDOWN that Windows repeats for a held key
 
-    bool fullScreen_ = false;
     bool slideshow_ = false;
-    WINDOWPLACEMENT windowedPlacement_{sizeof(WINDOWPLACEMENT)};
 };

@@ -1,6 +1,5 @@
 #include "Decoder.h"
 
-#include "Pdf.h"
 
 #include <propidl.h>
 
@@ -236,10 +235,7 @@ UINT Decoder::halvingLevel(UINT full, UINT needed) {
     return level;
 }
 
-std::shared_ptr<Decoded> Decoder::decode(const std::wstring& path, UINT frameIndex, const DecodeRequest& request, int pdfLayout,
-                                         bool urgent) {
-    // The only cost PDF support adds to images: this check.
-    if (pdfLayout >= 0 && Pdf::isPdf(path)) return Pdf::decode(path, frameIndex, request, pdfLayout, urgent);
+std::shared_ptr<Decoded> Decoder::decode(const std::wstring& path, UINT frameIndex, const DecodeRequest& request) {
     if (!factory_) return nullptr;
 
     ComPtr<IWICBitmapDecoder> decoder;

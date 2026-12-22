@@ -2,6 +2,7 @@
 
 #include <windows.h>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 namespace MediaTools {
@@ -18,6 +19,7 @@ struct Editor {
 std::vector<Editor> loadEditors(const std::wstring& ini);
 bool saveEditors(const std::wstring& ini, const std::vector<Editor>& editors);
 std::vector<std::wstring> imageExtensions();
+std::unordered_set<std::wstring> extensions(bool pictures = true, bool videos = true);
 bool launch(const Editor& editor, const std::wstring& path);
 
 // Keep the file and commands together even if a refresh runs inside TrackPopupMenu.

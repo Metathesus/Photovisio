@@ -116,10 +116,7 @@ bool Navigator::move(int delta) {
     if (files_.size() < 2) return false;
     long long target = static_cast<long long>(index_) + delta;
     long long count = static_cast<long long>(files_.size());
-    if (target < 0 || target >= count) {
-        if (!wraps) return false;
-        target = ((target % count) + count) % count;
-    }
+    if (target < 0 || target >= count) return false;
     index_ = static_cast<size_t>(target);
     return true;
 }
@@ -128,9 +125,6 @@ const std::wstring* Navigator::at(int offset) const {
     if (files_.empty()) return nullptr;
     long long target = static_cast<long long>(index_) + offset;
     long long count = static_cast<long long>(files_.size());
-    if (target < 0 || target >= count) {
-        if (!wraps) return nullptr;
-        target = ((target % count) + count) % count;
-    }
+    if (target < 0 || target >= count) return nullptr;
     return &files_[static_cast<size_t>(target)].path;
 }

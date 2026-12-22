@@ -4,10 +4,9 @@
 #include "Settings.h"
 #include "Video.h"
 #include <commdlg.h>
-#include <dwmapi.h>
+#include "Ui.h"
 #include <shlobj.h>
 #include <shlwapi.h>
-#include <uxtheme.h>
 #include <algorithm>
 #include <iterator>
 
@@ -91,31 +90,10 @@ wstring pickProgram(HWND owner) {
 
 struct Dialog {
     HWND dlg{};
+    Ui::Dialog style;
     vector<Editor> editors;
     int index = -1;
     bool updating = false;
-    bool dark = false;
-    HBRUSH panel = nullptr, field = nullptr;
-    ~Dialog() {
-        if (panel) DeleteObject(panel);
-        if (field) DeleteObject(field);
-    }
-
-    void theme() {
-        DWORD light = 1, length = sizeof(light);
-        RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-                     L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &length);
-        dark = !light;
-        if (!dark) return;
-        BOOL enabled = TRUE;
-        DwmSetWindowAttribute(dlg, 20, &enabled, sizeof(enabled));
-        panel = CreateSolidBrush(RGB(32, 34, 39));
-        field = CreateSolidBrush(RGB(43, 46, 53));
-        EnumChildWindows(dlg, [](HWND child, LPARAM) -> BOOL {
-            SetWindowTheme(child, L"DarkMode_Explorer", nullptr);
-            return TRUE;
-        }, 0);
-    }
 
     void label(int id, const wchar_t* value) { SetDlgItemTextW(dlg, id, value); }
 
@@ -234,7 +212,7 @@ INT_PTR CALLBACK dialogProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
         state = reinterpret_cast<Dialog*>(lp);
         SetWindowLongPtrW(dlg, DWLP_USER, lp);
         state->dlg = dlg;
-        state->theme();
+        state->style.init(dlg);
         if (GetDlgItem(dlg, List)) state->initEditors();
         else {
             fillFormats(dlg);
@@ -250,16 +228,7 @@ INT_PTR CALLBACK dialogProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
         else if (id == IDOK || id == IDCANCEL) EndDialog(dlg, id);
         return TRUE;
     }
-    if (state->dark && (msg == WM_CTLCOLORDLG || msg == WM_CTLCOLORSTATIC ||
-                        msg == WM_CTLCOLOREDIT || msg == WM_CTLCOLORLISTBOX)) {
-        int id = msg == WM_CTLCOLORDLG ? 0 : GetDlgCtrlID(HWND(lp));
-        bool input = msg == WM_CTLCOLOREDIT || msg == WM_CTLCOLORLISTBOX ||
-                     id == Path || id == 311 || id == 313;
-        SetTextColor(HDC(wp), RGB(238, 240, 244));
-        SetBkColor(HDC(wp), input ? RGB(43, 46, 53) : RGB(32, 34, 39));
-        return INT_PTR(input ? state->field : state->panel);
-    }
-    return FALSE;
+    return state->style.colors(msg, wp, lp);
 }
 
 void showDialog(HWND owner, int resource) {
@@ -273,6 +242,16 @@ vector<wstring> imageExtensions() {
     erase(types, L"pdf");
     sort(types.begin(), types.end());
     types.erase(unique(types.begin(), types.end()), types.end());
+    return types;
+}
+
+unordered_set<wstring> extensions(bool pictures, bool videos) {
+    unordered_set<wstring> types;
+    if (pictures) {
+        const auto images = imageExtensions();
+        types.insert(images.begin(), images.end());
+    }
+    if (videos && Video::available()) types.insert(Video::extensions().begin(), Video::extensions().end());
     return types;
 }
 

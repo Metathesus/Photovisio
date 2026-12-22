@@ -1,7 +1,7 @@
-// Times Glance's decoder on every image in a folder: the window-sized decode it opens with, and
+// Times Photovisio's decoder on every image in a folder: the window-sized decode it opens with, and
 // a full-size decode for comparison (which is roughly what a viewer that always decodes in full pays).
 //
-//   glance-bench <folder> [window-width window-height] [runs]
+//   photovisio-bench <folder> [window-width window-height] [runs]
 
 #include "Decoder.h"
 #include "Navigator.h"
@@ -24,7 +24,7 @@ double median(std::vector<double> values) {
 
 int wmain(int argc, wchar_t** argv) {
     if (argc < 2) {
-        std::fwprintf(stderr, L"usage: glance-bench <folder> [window-width window-height] [runs]\n");
+        std::fwprintf(stderr, L"usage: photovisio-bench <folder> [window-width window-height] [runs]\n");
         return 1;
     }
     const std::wstring folder = argv[1];

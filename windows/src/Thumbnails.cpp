@@ -1,6 +1,7 @@
 #include "Thumbnails.h"
 #include "Editing.h"
 #include "Video.h"
+#include "MediaTools.h"
 #include "../thumbnails/VideoThumbnail.h"
 #include <shlwapi.h>
 #include <algorithm>
@@ -17,14 +18,7 @@ unsigned long long ticks(FILETIME t) {
     return (uint64_t(t.dwHighDateTime) << 32) | t.dwLowDateTime;
 }
 const auto &formats() {
-    static const auto exts = [] {
-        auto list = Decoder::supportedExtensions();
-        unordered_set<wstring> types(list.begin(), list.end());
-        types.erase(L"pdf");
-        if (Video::available())
-            types.insert(Video::extensions().begin(), Video::extensions().end());
-        return types;
-    }();
+    static const auto exts = MediaTools::extensions();
     return exts;
 }
 } // namespace
@@ -80,7 +74,7 @@ bool cache(Tile &tile, const FileEntry &f, bool write) {
     for (auto c : f.path)
         key = (key ^ c) * 1099511628211ull;
     key = ((key ^ f.modified) * 1099511628211ull) ^ f.size;
-    static const auto root = dataFile(L"Cache");
+    static const auto root = cacheFolder(L"Cache");
     if (root.empty())
         return false;
     if (write)
@@ -126,7 +120,7 @@ bool decodeTile(Tile &tile, const Entry &item) {
         return p != nullptr;
     }
     Decoder decoder;
-    auto decoded = decoder.decode(item.file.path, 0, {0, 0, side}, -1, false);
+    auto decoded = decoder.decode(item.file.path, 0, {0, 0, side});
     if (!decoded)
         return false;
     if (decoded->info.orientation != 1)

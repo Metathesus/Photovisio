@@ -57,11 +57,11 @@ inline bool samePath(const std::wstring& a, const std::wstring& b) {
     return CompareStringOrdinal(a.c_str(), static_cast<int>(a.size()), b.c_str(), static_cast<int>(b.size()), TRUE) == CSTR_EQUAL;
 }
 
-/// With GLANCE_TRACE set, appends "<ms since the process started>  <what>" to
-/// %TEMP%\glance-trace.txt: where launch time goes, step by step.
+/// PHOTOVISIO_TRACE logs launch timing. Keep existing Glance trace scripts working.
 inline void trace(const char* what) {
-    static const bool enabled = GetEnvironmentVariableW(L"GLANCE_TRACE", nullptr, 0) > 0;
-    if (!enabled) return;
+    static const wchar_t* name = GetEnvironmentVariableW(L"PHOTOVISIO_TRACE", nullptr, 0) ? L"photovisio-trace.txt" :
+                                 GetEnvironmentVariableW(L"GLANCE_TRACE", nullptr, 0) ? L"glance-trace.txt" : nullptr;
+    if (!name) return;
     FILETIME created, exited, kernel, user, now;
     GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user);
     GetSystemTimePreciseAsFileTime(&now);
@@ -69,7 +69,7 @@ inline void trace(const char* what) {
     const double ms = double(ticks(now) - ticks(created)) / 10000.0;
     wchar_t path[MAX_PATH];
     GetTempPathW(MAX_PATH, path);
-    wcscat_s(path, L"glance-trace.txt");
+    wcscat_s(path, name);
     HANDLE file = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, 0, nullptr);
     if (file == INVALID_HANDLE_VALUE) return;
     char line[160];

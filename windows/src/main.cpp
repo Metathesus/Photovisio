@@ -1,4 +1,4 @@
-// Photovisio v0.3, Windows fork of Glance v0.6.34 (GPLv3).
+// Photovisio, Windows fork of Glance v0.6.34 (GPLv3).
 #include "Browser.h"
 #include <ole2.h>
 #include <shellapi.h>
@@ -7,7 +7,7 @@
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     if (FAILED(OleInitialize(nullptr)))
         return 1;
-    INITCOMMONCONTROLSEX init{sizeof(init), ICC_TREEVIEW_CLASSES | ICC_BAR_CLASSES};
+    INITCOMMONCONTROLSEX init{sizeof(init), ICC_TREEVIEW_CLASSES | ICC_BAR_CLASSES | ICC_LISTVIEW_CLASSES};
     InitCommonControlsEx(&init);
     int argc = 0;
     std::vector<std::wstring> paths;

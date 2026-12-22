@@ -1,4 +1,4 @@
-Photovisio 0.3.3   •   Windows x64   •   21 décembre 2026
+Photovisio 0.5.1   •   Windows x64   •   22 décembre 2026
 Version modifiée de Glance 0.6.34 (wards999) sous licence GNU GPL v3.
 Modified version of Glance 0.6.34 (wards999) under the GNU GPL v3.
 https://github.com/wards999/Glance/tree/v0.6.34
@@ -9,13 +9,13 @@ https://github.com/Metathesus/Photovisio
 
 FRANÇAIS
 
-Modifications Windows du 19 au 21 décembre 2026. Logiciel libre que vous
+Modifications Windows du 19 au 22 décembre 2026. Logiciel libre que vous
 pouvez copier, modifier et redistribuer sous GNU GPL v3, sans garantie.
 Voir LICENSE.txt, THIRD-PARTY-NOTICES.md, VIDEO-NOTICES.md et licences/.
 Sources de Photovisio et du moteur vidéo pv1, scripts et empreintes SHA-256
-https://github.com/Metathesus/Photovisio/releases/tag/v0.3.3
+https://github.com/Metathesus/Photovisio/releases
 
-Décompressez l’archive dans un dossier accessible en écriture. Gardez
+Décompressez l’archive dans un dossier de votre choix. Gardez
 libmpv-2.dll à côté de Photovisio.exe pour lire les vidéos.
 
 Lancez Photovisio.exe pour parcourir vos Images. La roue dentée permet de
@@ -41,6 +41,13 @@ l’arborescence ou de la grille permet aussi de l’épingler. Retirer un favor
 laisse les fichiers en place. Glissez un favori sur un autre pour changer
 leur ordre. À gauche, un clic sur un dossier ou un favori y accède.
 
+Dans « Écran de visionnage », le mode Automatique est activé par défaut.
+Le plein écran suit la fenêtre de l’explorateur de Photovisio. À l’ouverture
+d’un fichier depuis Windows, il suit le pointeur. Vous pouvez aussi choisir
+l’écran principal ou un écran précis. Si ce dernier est débranché, le mode
+automatique prend le relais. Ctrl+M ou le bouton à deux écrans passe à
+l’écran suivant jusqu’au retour à l’explorateur.
+
 À droite, un clic sélectionne un fichier ou un dossier. Un double-clic ou
 Entrée ouvre le dossier ou affiche le média en plein écran. Double-clic
 ou Échap pour revenir à l’explorateur. En plein écran, Espace passe au fichier suivant, Retour arrière
@@ -50,6 +57,7 @@ Amenez le pointeur au bord inférieur pour afficher la barre sur toute la
 largeur. Son troisième bouton, un écran sur pied, ou la touche S lance ou
 arrête le diaporama. Le bouton devient bleu en cours de diaporama.
 Un clic droit sur ce bouton permet de régler la durée des photos.
+La roue dentée propose aussi une durée de 1 à 300 secondes par photo.
 Les vidéos se jouent jusqu’au bout.
 
 E ouvre les réglages de l’affichage. Réinitialiser restaure les valeurs
@@ -58,8 +66,23 @@ exporte une copie sous un nouveau nom. Aucun fichier existant ne peut
 être remplacé par cet export.
 
 Ouvrir une photo avec Photovisio depuis Windows lance le plein écran.
-Choisissez les extensions souhaitées via la roue dentée puis Applications
-par défaut. Aucune association n’est imposée.
+Dans la roue dentée, ouvrez « Applications par défaut ». Cochez les extensions,
+enregistrez puis confirmez vos choix dans Windows. Décocher une extension
+ne change pas l’application déjà choisie dans Windows.
+
+Pour une photo, clic droit → EXIF → Métadonnées de base ou Alt+Entrée
+affiche les informations intégrées, même sans ExifTool.
+ExifTool est facultatif et s’installe séparément (https://exiftool.org/).
+Dans « Commandes ExifTool », vérifiez l’emplacement d’exiftool.exe, nommez
+chaque commande et indiquez ses arguments. Les fichiers sont ajoutés
+automatiquement. Les deux exemples utilisent la date de prise de vue pour
+renommer les fichiers ou le nom du fichier pour régler ses dates.
+Avec ExifTool, sélectionnez une ou plusieurs photos ou vidéos et faites
+un clic droit → EXIF → Métadonnées complètes. Les commandes personnalisées
+s’exécutent après confirmation. Vérifiez le résultat affiché pour chaque lot.
+Les modifications ne s’annulent pas avec Ctrl+Z. Utilisez des commandes de
+confiance et testez-les sur des copies. Conservez les sauvegardes _original
+quand ExifTool en crée. Un changement de nom seul ne crée pas de sauvegarde.
 
 La roue dentée puis « Formats pris en charge » affiche les extensions des
 décodeurs Windows et celles des vidéos si libmpv-2.dll est présente.
@@ -99,25 +122,39 @@ transferts et suppressions dépendent de l’historique partagé de Windows.
 Vérifiez les confirmations. Sans corbeille, notamment sur certains partages,
 une suppression peut être définitive.
 
-Les préférences (Photovisio.ini), les favoris, les réglages d’images et les
-caches restent près de l’application si son dossier est accessible en écriture.
-Sinon le repli est %APPDATA%\Photovisio. Les miniatures, y compris celles de
-fichiers réseau, peuvent persister dans Cache. Fermez l’application avant de
-vider ce dossier. Ne partagez pas le dossier contenant vos données locales.
+Les fichiers INI sont stockés dans %APPDATA%\Photovisio. Au premier lancement,
+Photovisio reprend les anciens Photovisio.ini et Parameters.ini à côté de
+l’exécutable si les fichiers correspondants sont absents du profil. Les
+originaux sont conservés. Les commandes sont dans ExifTool.ini. Les caches
+sont dans %LOCALAPPDATA%\Photovisio, y compris les aperçus réseau.
 
 ENGLISH
 
-Windows changes made on 19–21 December 2026. You may copy, modify and
+Windows changes made on 19–22 December 2026. You may copy, modify and
 redistribute this software under the GNU GPL v3, without warranty.
 See LICENSE.txt, THIRD-PARTY-NOTICES.md, VIDEO-NOTICES.md and licences/.
 Photovisio and pv1 video engine sources, build scripts and SHA-256 checksums
-https://github.com/Metathesus/Photovisio/releases/tag/v0.3.3
+https://github.com/Metathesus/Photovisio/releases
 
-Extract into a writable folder and keep libmpv-2.dll next to Photovisio.exe.
+Extract the archive and keep libmpv-2.dll next to Photovisio.exe.
 Launch without a file for the browser. The gear menu chooses the startup
 folder, language, file names and Windows default apps. Windows controls the
 theme. Ctrl+L accepts a UNC path. Toggle favorites with the star or Ctrl+D.
 Right-click folders to pin or unpin them. Unpinning keeps your files intact.
+The gear menu lets you set the slideshow interval from 1 to 300 seconds per
+photo. Under Default apps, select the extensions to register. Confirm your
+choices in Windows Settings. Unchecking a type leaves existing defaults intact.
+
+For a single photo, right-click → EXIF → Basic metadata or press Alt+Enter.
+This works even without ExifTool.
+ExifTool is optional and installed separately (https://exiftool.org/).
+Open ExifTool commands to select exiftool.exe and save named arguments.
+Photovisio adds the selected files automatically. The two examples rename
+files by capture date or update dates from file names. With ExifTool, select
+photos or videos and right-click → EXIF → Full metadata. Custom commands
+require confirmation. Review the results for each batch. Use trusted commands,
+test on copies and keep any _original backups. Renaming alone creates no
+backup. Ctrl+Z cannot undo ExifTool changes.
 
 Use the gear menu and Supported formats to list Windows image extensions
 and video extensions when libmpv-2.dll is present. In Manage editors, add
@@ -136,6 +173,12 @@ Open a computer to see shared folders. Ctrl+L also accepts \\server and
 \\server\share\folder if discovery or share listing is restricted. Photovisio.ini
 remembers computers you use. Network previews prioritize visible files
 and skip folder mosaics to limit reads.
+
+Viewing display defaults to Automatic. Full screen follows the Photovisio
+browser window or, when opening a file from Windows, the mouse pointer.
+You can select the primary display or a specific display. Automatic takes
+over if that display is disconnected. Ctrl+M or the two-monitor button
+switches to the next display until you return to the browser.
 
 Drag favorites to reorder them. Click a folder on the left to navigate.
 On the right, click to select a file or folder. Double-click or press Enter
@@ -173,6 +216,7 @@ or Shift to move. Escape cancels dragging. Ctrl+Z attempts to undo the last
 recognized operation. Some transfers and deletions depend on Windows shared
 undo history. Check prompts carefully, especially on shares without a recycle bin.
 
-Preferences and cached previews, including network images, stay beside the
-application or in %APPDATA%\Photovisio if necessary. Close the app before
-clearing Cache. Do not share the folder containing your local data.
+Preferences and ExifTool.ini are stored in %APPDATA%\Photovisio. Legacy
+Photovisio.ini and Parameters.ini beside the executable are copied once if
+missing in the user profile. Originals are preserved. Cached previews,
+including network images, are stored in %LOCALAPPDATA%\Photovisio.

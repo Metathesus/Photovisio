@@ -13,11 +13,11 @@ plein écran puis retrouvez votre sélection, sur le PC ou sur un partage résea
 Le lecteur vidéo utilise l’accélération matérielle quand elle est disponible.
 L’interface suit le thème de Windows et propose le français et l’anglais.
 
-**[Télécharger Photovisio 0.3.3 pour Windows x64](https://github.com/Metathesus/Photovisio/releases/download/v0.3.3/Photovisio-0.3.3-pv1-win64.zip)** · Préversion portable
+**[Télécharger Photovisio 0.5.1 pour Windows x64](https://github.com/Metathesus/Photovisio/releases/download/v0.5.1/Photovisio-0.5.1-pv1-win64.zip)** · Préversion portable
 
-Décompressez le ZIP dans un dossier accessible en écriture et lancez `Photovisio.exe`.
+Décompressez le ZIP et lancez `Photovisio.exe`.
 Gardez `libmpv-2.dll` à côté de l’exécutable pour lire les vidéos. Le ZIP contient
-déjà tout le nécessaire. La [page de la version](https://github.com/Metathesus/Photovisio/releases/tag/v0.3.3)
+le moteur vidéo. La [page de la version](https://github.com/Metathesus/Photovisio/releases/tag/v0.5.1)
 regroupe aussi les sources de Photovisio, celles du moteur vidéo et les empreintes SHA-256.
 
 ## Prise en main
@@ -29,6 +29,8 @@ regroupe aussi les sources de Photovisio, celles du moteur vidéo et les emprein
 | Sélectionner dans la grille ou la liste | Un clic |
 | Ouvrir la sélection | Double-clic ou Entrée |
 | Envoyer un média à un éditeur | Clic droit → Ouvrir avec |
+| Afficher les métadonnées d’une photo | Clic droit → EXIF → Métadonnées de base ou Alt+Entrée |
+| Passer au moniteur suivant en plein écran | Ctrl+M |
 | Avancer ou reculer en plein écran | Espace ou Retour arrière |
 | Mettre une vidéo en pause ou reprendre | Clic gauche sur la vidéo |
 | Démarrer ou arrêter le diaporama | S |
@@ -59,6 +61,18 @@ son ordre et les médias concernés. Faites un clic droit sur une vignette, une 
 ou le média en plein écran puis choisissez **Ouvrir avec**. L’éditeur reçoit
 l’original. **Ctrl+R** recharge une photo après modification.
 
+## Métadonnées et commandes ExifTool
+
+La lecture de base est intégrée. Pour afficher les **Métadonnées complètes**
+ou traiter un lot de photos et vidéos, installez [ExifTool](https://exiftool.org/)
+séparément. Dans **⚙ → Commandes ExifTool**, vérifiez son emplacement et nommez
+vos commandes. Sélectionnez les fichiers et ouvrez **Clic droit → EXIF**.
+Vérifiez les arguments avant de confirmer. Testez les modifications sur des
+copies, car Ctrl+Z ne permet pas de les annuler.
+
+Les préférences se trouvent dans `%APPDATA%\Photovisio`. Le premier lancement
+reprend les anciens INI sans écraser un profil existant.
+
 ## Compiler
 
 Installez Visual Studio avec les outils de développement de bureau C++, le SDK Windows
@@ -69,9 +83,9 @@ téléchargement de DLL, la vidéo en option, les tests et l’export des source
 
 Photovisio adapte [Glance 0.6.34](https://github.com/wards999/Glance/tree/v0.6.34)
 © 2026 wards999, simon et contributeurs. Modifications Windows © 2026 Metathesus et
-contributeurs, du 19 au 21 décembre 2026. L’explorateur, la navigation réseau, les
-commandes multimédias et l’identité visuelle ont changé. La prise en charge PDF et
-la mise à jour automatique de Glance sont désactivées.
+contributeurs, du 19 au 22 décembre 2026. L’explorateur, la navigation réseau, les
+commandes multimédias et l’identité visuelle ont changé. Depuis la version 0.4.0,
+les sources de Photovisio excluent le lecteur PDF et le module de mise à jour de Glance.
 
 Vous pouvez utiliser, modifier et redistribuer Photovisio sous la
 [GNU GPL version 3](LICENSE), sans garantie. Consultez les [crédits](AUTHORS.md)

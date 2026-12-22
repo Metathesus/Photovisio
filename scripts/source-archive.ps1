@@ -6,7 +6,7 @@ try {
     $commit = git rev-parse --verify HEAD
     if ($LASTEXITCODE) { throw 'Cannot resolve HEAD' }
     $header = git show HEAD:windows/src/Version.h
-    if (($header -join ' ') -notmatch 'GLANCE_VERSION_TEXT "(\d+\.\d+\.\d+)"') { throw 'Invalid version' }
+    if (($header -join ' ') -notmatch '(?:PHOTOVISIO|GLANCE)_VERSION_TEXT "(\d+\.\d+\.\d+)"') { throw 'Invalid version' }
     $name = "Photovisio-$($Matches[1])-$($commit.Substring(0,12))"
     New-Item -ItemType Directory -Force -Path dist | Out-Null
     $archive = "dist\$name-source.zip"

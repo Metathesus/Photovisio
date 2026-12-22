@@ -1,4 +1,4 @@
-param([switch]$MediaTests)
+param([switch]$MediaTests, [switch]$ExifTests, [switch]$DialogTests, [switch]$SideBySide)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
@@ -10,12 +10,10 @@ try {
     }
     & $cmake -S windows -B build -A x64 -DPHOTOVISIO_VIDEO=ON
     if ($LASTEXITCODE) {throw 'Configuration failed'}
-    & $cmake --build build --config Release --target Photovisio glance-tests photovisio-tests --parallel 6
+    & $cmake --build build --config Release --target Photovisio photovisio-tests --parallel 6
     if ($LASTEXITCODE) {throw 'Build failed'}
-    & build\Release\glance-tests.exe
-    if ($LASTEXITCODE) {throw 'Glance tests failed'}
     $arguments = @()
-    if ($MediaTests) {
+    if ($MediaTests -or $ExifTests -or $DialogTests) {
         $sample = Join-Path "$root\build" ("fixture-" + [guid]::NewGuid())
         New-Item -ItemType Directory -Path "$sample\Album" -Force | Out-Null
         & ffmpeg -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=25 -t 4 -pix_fmt yuv420p "$sample\02.mp4"
@@ -24,6 +22,9 @@ try {
         Copy-Item "$sample\*.jpg","$sample\*.png" "$sample\Album\"
         New-Item -ItemType File -Path "$sample\ignored.pdf" | Out-Null
         $arguments += $sample
+        if ($ExifTests) { $arguments += '--exif' }
+        elseif ($DialogTests) { $arguments += '--media' }
+        if ($DialogTests) { $arguments += '--dialogs' }
     }
     & build\Release\photovisio-tests.exe @arguments
     if ($LASTEXITCODE) {throw 'Photovisio tests failed'}
@@ -32,6 +33,7 @@ try {
     $folder = Join-Path $root 'dist\Photovisio'
     $version = (Get-Item 'build\Release\Photovisio.exe').VersionInfo.ProductVersion
     if ($version -notmatch '^\d+\.\d+\.\d+$') {throw 'Invalid Photovisio version'}
+    if ($SideBySide) { $folder = Join-Path $root "dist\Photovisio-$version" }
     $archive = Join-Path $root "dist\Photovisio-$version-pv1-win64.zip"
     $files = [ordered]@{
         'Photovisio.exe' = 'build\Release\Photovisio.exe'
@@ -47,7 +49,8 @@ try {
     }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     New-Item -ItemType Directory -Path $folder -Force | Out-Null
-    $stream = [IO.File]::Open($archive, [IO.FileMode]::Create, [IO.FileAccess]::Write)
+    $pending = "$archive.partial"
+    $stream = [IO.File]::Open($pending, [IO.FileMode]::Create, [IO.FileAccess]::Write)
     try {
         $zip = [IO.Compression.ZipArchive]::new($stream, [IO.Compression.ZipArchiveMode]::Create)
         try {
@@ -60,6 +63,7 @@ try {
             }
         } finally { $zip.Dispose() }
     } finally { $stream.Dispose() }
+    Move-Item -LiteralPath $pending -Destination $archive -Force
     $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
     "$hash  $(Split-Path $archive -Leaf)" | Set-Content -LiteralPath "$archive.sha256" -Encoding ASCII
     Get-Item $archive

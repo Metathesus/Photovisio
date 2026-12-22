@@ -1,5 +1,5 @@
 // Checks the orientation maths behind lossless rotate, which writes the result into the user's
-// own file. Run: glance-tests.exe (prints FAIL lines and exits 1 on any mismatch).
+// own file. Run by photovisio-tests.exe.
 
 #include "Editing.h"
 
@@ -43,10 +43,7 @@ D2D1_MATRIX_3X2_F matrix(float m11, float m12, float m21, float m22) {
 
 }  // namespace
 
-void runUpdateTests();
-extern int updateFailures;
-
-int wmain() {
+int orientationFailures() {
     const Decoded stored = sample();
 
     // EXIF 6 is "turn 90 degrees clockwise to show upright": the stored top-left pixel ends up
@@ -72,7 +69,5 @@ int wmain() {
 
     std::printf(failures ? "%d failed\n" : "All orientation checks passed\n", failures);
 
-    runUpdateTests();
-    std::printf(updateFailures ? "%d update checks failed\n" : "All update checks passed\n", updateFailures);
-    return failures || updateFailures ? 1 : 0;
+    return failures;
 }

@@ -11,4 +11,5 @@ void perform(HWND owner, Action action, const std::wstring &directory, const std
              const std::wstring &name = {}, Undo *undo = nullptr);
 std::wstring choose(HWND owner);
 ComPtr<IDropTarget> target(HWND owner, const std::wstring &directory);
+bool paste(HWND owner, IDataObject *data, const std::wstring &directory, Undo *undo);
 } // namespace Files

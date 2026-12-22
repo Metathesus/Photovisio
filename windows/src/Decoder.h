@@ -27,11 +27,6 @@ struct ImageInfo {
     bool isGif = false;     // frames are animation frames, not pages
     std::wstring exposure;  // "1/250 s   f/2.8   ISO 100   35 mm"
 
-    // PDFs: frameCount counts screens (pages or spreads); this says which pages are showing.
-    bool isPdf = false;
-    int pdfFirstPage = 0;
-    std::wstring pdfPages;  // "Pages 4–5 of 120"
-
     UINT longSide() const { return width > height ? width : height; }
     bool swapsAxes() const { return orientation >= 5 && orientation <= 8; }
     UINT orientedWidth() const { return swapsAxes() ? height : width; }
@@ -78,11 +73,8 @@ public:
     Decoder();
     ImageInfo inspect(const std::wstring& path);
 
-    /// Null if the file can't be read. For a PDF, `frame` is the screen (page or spread) under
-    /// `pdfLayout` (see Pdf::packLayout); for images `pdfLayout` is ignored.
-    /// `urgent`: someone is waiting to see this (as opposed to decoding ahead).
-    std::shared_ptr<Decoded> decode(const std::wstring& path, UINT frame, const DecodeRequest& request, int pdfLayout = -1,
-                                    bool urgent = true);
+    /// Decode an image or a TIFF page. Returns null on failure.
+    std::shared_ptr<Decoded> decode(const std::wstring& path, UINT frame, const DecodeRequest& request);
 
     /// All frames of an animated GIF. Null if it isn't one, or the frames would need more than
     /// `maxBytes` (very long or very large animations just show their first frame).

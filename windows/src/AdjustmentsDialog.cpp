@@ -7,7 +7,7 @@
 
 namespace {
 
-constexpr wchar_t kClass[] = L"GlanceAdjustments";
+constexpr wchar_t kClass[] = L"PhotovisioAdjustments";
 
 struct Slider {
     const wchar_t* label;

@@ -1,10 +1,10 @@
-# Photovisio 0.3.3 · Vérification du 21 décembre 2026
+# Photovisio 0.5.1 · Paquets du 22 décembre 2026
 
-## Préversion Windows 0.3.3 pv1
+## Préversion Windows 0.5.1 pv1
 
-La [préversion](https://github.com/Metathesus/Photovisio/releases/tag/v0.3.3) accompagne
-le [code de Photovisio](https://github.com/Metathesus/Photovisio/releases/download/v0.3.3/Photovisio-0.3.3-source.zip)
-d’une [archive des sources du moteur vidéo](https://github.com/Metathesus/Photovisio/releases/download/v0.3.3/Photovisio-pv1-dependencies-source.zip).
+La [préversion](https://github.com/Metathesus/Photovisio/releases/tag/v0.5.1) accompagne
+le [code de Photovisio](https://github.com/Metathesus/Photovisio/releases/download/v0.5.1/Photovisio-0.5.1-source.zip)
+d’une [archive des sources du moteur vidéo](https://github.com/Metathesus/Photovisio/releases/download/v0.5.1/Photovisio-pv1-dependencies-source.zip).
 Le moteur et ses sources sont identiques à ceux de la version 0.3.2 pv1. Cette archive contient 19 archives, leurs empreintes, les licences et les scripts de compilation.
 Le ZIP Windows inclut les notices dans `VIDEO-NOTICES.md` et `licences/`.
 La DLL pv1 a pour SHA-256 `64ef5359a2dae27775caa7f5e590d9d00bf4ca04f966910307fd9797f93ee6a6`.
@@ -20,12 +20,13 @@ the executable’s statically linked MSVC runtime remains open.
 | Élément | Vérifications |
 | --- | --- |
 | [Glance 0.6.34](https://github.com/wards999/Glance/tree/961362e7ff8cc0713328b3a4eeb6c0001af17ad2) | Licence GNU GPL v3 conservée intégralement dans [LICENSE](../LICENSE). Auteurs, historique et mentions d’origine conservés. |
-| Photovisio | Adaptation Windows du 19 au 21 décembre 2026 sous la même GPL v3. Modifications décrites dans les deux README et [CHANGELOG](../CHANGELOG.md). Accès aux mentions, licence et absence de garantie dans les deux menus « À propos ». |
+| Photovisio | Adaptation Windows du 19 au 22 décembre 2026 sous la même GPL v3. Modifications décrites dans les deux README et [CHANGELOG](../CHANGELOG.md). Accès aux mentions, licence et absence de garantie dans les deux menus « À propos ». |
 | En-têtes mpv | Les trois fichiers de [l’API](../Sources/CMpv/include/mpv/) conservent leurs notices ISC de 2017 et 2018. Comparaison avec le paquet de développement sans différence de contenu hors fins de ligne. Notices reproduites dans [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md). |
-| Visuels | Origine et conditions dans [AUTHORS.md](../AUTHORS.md). PNG source et script de génération ICO inclus. Les anciens visuels Glance sont conservés dans les sources. |
-| PDFium et bibliothèques macOS | Les mentions d’origine sont conservées à titre historique. Photovisio Windows compile NoPdf.cpp. Aucune de ces bibliothèques n’est empaquetée dans son ZIP local. |
+| Visuels | Origine et conditions dans [AUTHORS.md](../AUTHORS.md). PNG source et script de génération ICO inclus. Les anciens visuels de Glance restent disponibles dans l’historique Git. |
+| PDFium et bibliothèques macOS | Les mentions d’origine sont conservées à titre historique. Le code PDF et le projet macOS ont été retirés en 0.4.0. Aucune de ces bibliothèques n’est empaquetée dans son ZIP local. |
 | Windows | Compilation locale avec [Visual Studio Community 2026](https://visualstudio.microsoft.com/license-terms/vs2026-ga-community/), SDK Windows et runtime MSVC statique en Release. Aucun installateur de SDK ou de compilateur fourni. Vérifier les conditions de redistribution du runtime lié et la [liste Microsoft](https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution) avant diffusion de l’exécutable. |
 | Tests | FFmpeg en ligne de commande sert à produire localement des médias synthétiques. Cet outil et les médias ne sont pas inclus dans le dépôt. |
+| ExifTool | Programme externe facultatif installé séparément. Ni son exécutable ni ses bibliothèques ne sont inclus dans le ZIP de Photovisio. |
 
 ## Historique de la DLL Glance des anciens paquets locaux
 

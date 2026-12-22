@@ -23,6 +23,6 @@ jobs:
       - name: Configure
         run: cmake -S windows -B build -A x64
       - name: Compile
-        run: cmake --build build --config Release --target Photovisio glance-tests photovisio-tests --parallel 4
+        run: cmake --build build --config Release --target Photovisio photovisio-tests --parallel 4
       - name: Test with verified pv1 runtime
         run: ctest --test-dir build -C Release --output-on-failure

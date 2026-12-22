@@ -1,5 +1,29 @@
 # Historique · Changelog
 
+## [0.5.1 · 2026-12-22 · Préversion / Pre-release](https://github.com/Metathesus/Photovisio/releases/tag/v0.5.1)
+
+- Un seul menu **EXIF** dans l’explorateur. Les métadonnées de base restent accessibles pour une photo avec Alt+Entrée. Les métadonnées complètes et les commandes par lot apparaissent si ExifTool est disponible.
+- A single **EXIF** menu in the browser. Alt+Enter shows built-in metadata for a photo. Full metadata and batch commands appear when ExifTool is available.
+- Cette publication inclut aussi les versions locales 0.3.4, 0.4.0 et 0.5.0 décrites ci-dessous. This release also includes the local builds listed below.
+
+## 0.5.0 · 2026-12-22 · Version locale / Local build
+
+- Commandes ExifTool nommées pour la sélection, lecture des métadonnées et confirmation avant exécution. ExifTool est un programme externe facultatif.
+- Durée de diaporama personnalisable, menus contextuels adaptés au thème, préférences dans le profil utilisateur, collage direct et sélection des extensions proposées à Windows.
+- Named ExifTool commands for selected files, read-only file information and confirmation before running commands. ExifTool is an optional external program.
+- Custom slideshow interval, theme-aware menus, roaming preferences, direct paste and extension selection for Windows registration.
+
+## 0.4.0 · 2026-12-21 · Version locale / Local build
+
+- Photovisio partage le même code de détection des formats entre l’explorateur et la visionneuse. Le moteur et les tests sont compilés à partir d’une bibliothèque commune.
+- Suppression des anciens modules PDF, de mise à jour et de visionnage en fenêtre, ainsi que du projet macOS de Glance. Les crédits et les licences sont conservés.
+- The browser and viewer share format detection. The application and tests link to the same core library. Removed the legacy PDF, updater, windowed viewer and Glance macOS code, retaining credits and licences.
+
+## 0.3.4 · 2026-12-21 · Version locale / Local build
+
+- Le plein écran suit par défaut l’explorateur de Photovisio ou le pointeur lors d’une ouverture depuis Windows. Ctrl+M change d’écran pour la session. Le menu permet de choisir un écran fixe.
+- Full screen follows the browser or the mouse pointer on a direct launch. Ctrl+M switches displays for the session. A fixed display can be selected in the menu.
+
 ## [0.3.3 · 2026-12-21 · Préversion / Pre-release](https://github.com/Metathesus/Photovisio/releases/tag/v0.3.3)
 
 - « Formats pris en charge » affiche les extensions reconnues sur chaque PC.

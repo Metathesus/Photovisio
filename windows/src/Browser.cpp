@@ -1,4 +1,4 @@
-// Photovisio v0.3. The explorer owns one persistent Glance viewer, created on demand.
+// The Photovisio browser owns a single persistent viewer, created on demand.
 #include "Browser.h"
 #include "Network.h"
 #include "Catalog.h"
@@ -10,6 +10,9 @@
 #include "Language.h"
 #include "About.h"
 #include "MediaTools.h"
+#include "Displays.h"
+#include "Ui.h"
+#include "ExifTool.h"
 #include "ShellActions.h"
 #include "Thumbnails.h"
 #include "AdjustmentsDialog.h"
@@ -77,7 +80,9 @@ enum Command {
     LastFolder,
     AddHost,
     More,
-    About
+    About,
+    Interval,
+    ExifOptions
 };
 
 wstring clean(wstring path) {
@@ -115,15 +120,6 @@ wstring pictures() {
 }
 struct Preferences {
     wstring ini = dataFile(L"Photovisio.ini");
-    Preferences() {
-        // Use Unicode for names and UNC paths, even when the system codepage is different.
-        HANDLE f = CreateFileW(ini.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (f != INVALID_HANDLE_VALUE) {
-            DWORD written;
-            WriteFile(f, L"\ufeff", 2, &written, nullptr);
-            CloseHandle(f);
-        }
-    }
     wstring get(const wstring &key, const wstring &fallback = L"") const {
         wchar_t value[32768];
         GetPrivateProfileStringW(L"Explorer", key.c_str(), fallback.c_str(), value, 32768, ini.c_str());
@@ -436,10 +432,7 @@ struct Browser {
     }
     void repaint() { InvalidateRect(win, nullptr, FALSE); }
     void theme() {
-        DWORD light = 1, size = sizeof(light);
-        RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-                     L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size);
-        dark = !light;
+        dark = Ui::dark();
         BOOL flag = dark;
         DwmSetWindowAttribute(win, 20, &flag, sizeof(flag));
         bg = dark ? RGB(24, 25, 29) : RGB(255, 255, 255);
@@ -1179,6 +1172,7 @@ struct Browser {
         pending.clear();
         metaPending.clear();
         savePlacement();
+        viewer.beginViewing(MonitorFromWindow(win, MONITOR_DEFAULTTONEAREST));
         viewer.browse(move(files), item.file.path, order, descending);
         ShowWindow(win, SW_HIDE);
     }
@@ -1947,11 +1941,13 @@ struct Browser {
             showPhotovisioAbout(win);
             break;
         case Associations:
-            if (viewer.registerTypes())
-                FileTypes::openDefaultApps();
-            else
-                MessageBoxW(win, tr(L"Échec de l’enregistrement.", L"Registration failed."), L"Photovisio",
-                            MB_ICONWARNING);
+            FileTypes::choose(win);
+            break;
+        case Interval:
+            viewer.setInterval(Ui::interval(win, viewer.interval()));
+            break;
+        case ExifOptions:
+            ExifTool::configure(win);
             break;
         case SortName:
         case SortModified:
@@ -1989,6 +1985,8 @@ struct Browser {
     void menu(int kind, POINT pos, wstring dir = {}) {
         HMENU m = CreatePopupMenu();
         MediaTools::Menu tools;
+        ExifTool::Menu exif;
+        Displays::Menu displays;
         auto add = [&](int id, const wchar_t *title, bool check = false, bool enabled = true) {
             AppendMenuW(m, MF_STRING | (check ? MF_CHECKED : 0) | (enabled ? 0 : MF_GRAYED), id, title);
         };
@@ -2026,7 +2024,12 @@ struct Browser {
             add(French, L"Français", french);
             add(English, L"English", !french);
             sep();
+            displays.append(m);
+            auto duration = wstring(tr(L"Durée du diaporama…", L"Slideshow interval…")) + L"\t" +
+                            to_wstring(viewer.interval()) + L" s";
+            add(Interval, duration.c_str());
             tools.addSettings(m);
+            add(ExifOptions, tr(L"Commandes ExifTool…", L"ExifTool commands…"));
             add(Associations, tr(L"Applications par défaut…", L"Default apps…"));
             add(About, tr(L"À propos de Photovisio…", L"About Photovisio…"));
         } else if (kind == Sort) {
@@ -2057,13 +2060,18 @@ struct Browser {
                         if (!item.folder && !item.other)
                             tools.addOpenWith(m, item.file.path, item.video);
                     }
+                    vector<wstring> files;
+                    for (int i : selection)
+                        if (!items[i].folder) files.push_back(items[i].file.path);
+                    if (files.size() == selection.size()) {
+                        const auto &item = items[*selection.begin()];
+                        exif.append(m, move(files), !item.video && !item.other ? Metadata : 0);
+                    }
                     sep();
                     add(Files::Copy, tr(L"Copier\tCtrl+C", L"Copy\tCtrl+C"));
                     add(Files::Cut, tr(L"Couper\tCtrl+X", L"Cut\tCtrl+X"));
                     if (selection.size() == 1) {
                         add(Files::Rename, tr(L"Renommer\tF2", L"Rename\tF2"));
-                        if (focus >= 0 && !items[focus].video && !items[focus].other && !items[focus].folder)
-                            add(Metadata, tr(L"Métadonnées EXIF\tAlt+Entrée", L"EXIF metadata\tAlt+Enter"));
                     } else
                         add(BatchRename, tr(L"Renommer en lot…\tF2", L"Batch rename…\tF2"));
                     add(Files::Recycle, tr(L"Supprimer…\tSuppr", L"Delete…\tDel"));
@@ -2077,9 +2085,26 @@ struct Browser {
                 add(Refresh, tr(L"Actualiser\tF5", L"Refresh\tF5"));
             }
         }
-        int id = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, pos.x, pos.y, 0, win, nullptr);
+        int id = Ui::popup(win, m, pos.x, pos.y);
         DestroyMenu(m);
-        if (tools.handle(win, id))
+        if (id == Metadata && exif.files.size() == 1) {
+            // A folder refresh can change focus while the popup is open.
+            for (int i = 0; i < count(); ++i)
+                if (samePath(items[i].file.path, exif.files.front())) {
+                    metadata(i, true);
+                    break;
+                }
+            return;
+        }
+        if (exif.handle(win, id)) {
+            if (exif.ranCommand) {
+                for (auto& file : exif.files) viewer.invalidateFile(file);
+                // Preserve the selection for the next command when paths are unchanged.
+                openFolder(path, {}, false, true);
+            }
+            return;
+        }
+        if (displays.select(win, id) || tools.handle(win, id))
             return;
         if (id == Unpin)
             toggle(dir);
@@ -2475,6 +2500,7 @@ struct Browser {
         repaint();
     }
     LRESULT handle(UINT m, WPARAM wp, LPARAM lp) {
+        if (Ui::menuMessage(m, lp)) return TRUE;
         POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
         switch (m) {
         case WM_CREATE: {
@@ -2989,6 +3015,8 @@ struct Browser {
 } // namespace
 
 int runPhotovisio(HINSTANCE instance, const std::vector<std::wstring> &paths) {
+    POINT launchPoint{};
+    if (!paths.empty()) GetCursorPos(&launchPoint);
     Browser app(instance);
     if (paths.empty())
         app.show(app.lastStartup && !app.lastFolder.empty() ? app.lastFolder : app.home);
@@ -2999,8 +3027,9 @@ int runPhotovisio(HINSTANCE instance, const std::vector<std::wstring> &paths) {
     else {
         if (!app.viewer.create())
             return 1;
+        app.viewer.beginViewing(MonitorFromPoint(launchPoint, MONITOR_DEFAULTTONEAREST));
         app.viewer.open(paths);
-        app.viewer.show(SW_SHOW);
+        app.viewer.show();
     }
     MSG message{};
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {

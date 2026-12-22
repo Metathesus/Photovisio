@@ -11,58 +11,60 @@ namespace {
 
 constexpr wchar_t kSection[] = L"Photovisio";
 
-std::wstring settingsPath(bool) { return dataFile(L"Photovisio.ini"); }
-
-std::wstring appDataFolder() {
+std::wstring appDataFolder(REFKNOWNFOLDERID id) {
     PWSTR appData = nullptr;
     std::wstring path;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &appData))) {
+    if (SUCCEEDED(SHGetKnownFolderPath(id, KF_FLAG_CREATE, nullptr, &appData))) {
         path = std::wstring(appData) + L"\\Photovisio";
         CoTaskMemFree(appData);
+        if (!CreateDirectoryW(path.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) path.clear();
     }
     return path;
 }
 
-/// Decided once: beside Photovisio.exe when Photovisio can write there, else %APPDATA%\Photovisio. Files an
-/// older Photovisio left in %APPDATA%\Photovisio move across the first time.
-const std::wstring& dataFolder() {
-    static const std::wstring folder = [] {
-        wchar_t exe[MAX_PATH * 4];
-        const DWORD length = GetModuleFileNameW(nullptr, exe, static_cast<DWORD>(std::size(exe)));
-        std::wstring beside(exe, length);
-        beside.resize(beside.find_last_of(L"\\/"));
-        const std::wstring appData = appDataFolder();
-        HANDLE probe = CreateFileW((beside + L"\\Photovisio.write-test").c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
-                                   FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
-        if (probe == INVALID_HANDLE_VALUE) {
-            if (!appData.empty()) CreateDirectoryW(appData.c_str(), nullptr);
-            return appData;
-        }
-        CloseHandle(probe);
-        if (!appData.empty()) {
-            for (const wchar_t* name : {L"Photovisio.ini", L"Parameters.ini", L"Pages.ini"}) {
-                const std::wstring from = appData + L"\\" + name, to = beside + L"\\" + name;
-                if (GetFileAttributesW(to.c_str()) == INVALID_FILE_ATTRIBUTES) {
-                    MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_COPY_ALLOWED);
-                }
-            }
-            RemoveDirectoryW(appData.c_str());  // only if that left it empty
-        }
-        return beside;
-    }();
-    return folder;
-}
-
 }  // namespace
 
+bool ensureUnicodeIni(const std::wstring& path) {
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return GetLastError() == ERROR_FILE_EXISTS;
+    DWORD written = 0;
+    bool ok = WriteFile(f, L"\ufeff", 2, &written, nullptr) && written == 2;
+    CloseHandle(f);
+    return ok;
+}
+
+void importPreferences(const std::wstring& previous, const std::wstring& roaming) {
+    if (roaming.empty() || previous.empty()) return;
+    for (const auto* name : {L"\\Photovisio.ini", L"\\Parameters.ini"}) {
+        // Never overwrite an existing profile or remove a portable user's backup.
+        CopyFileW((previous + name).c_str(), (roaming + name).c_str(), TRUE);
+    }
+}
+
 std::wstring dataFile(const wchar_t* name) {
-    const std::wstring& folder = dataFolder();
+    static const std::wstring folder = [] {
+        auto roaming = appDataFolder(FOLDERID_RoamingAppData);
+        if (roaming.empty()) return roaming;
+        wchar_t exe[32768];
+        DWORD n = GetModuleFileNameW(nullptr, exe, DWORD(std::size(exe)));
+        if (n && n < std::size(exe)) {
+            std::wstring path(exe, n);
+            importPreferences(path.substr(0, path.find_last_of(L'\\')), roaming);
+        }
+        ensureUnicodeIni(roaming + L"\\Photovisio.ini");
+        return roaming;
+    }();
+    return folder.empty() ? std::wstring() : folder + L"\\" + name;
+}
+
+std::wstring cacheFolder(const wchar_t* name) {
+    static const auto folder = appDataFolder(FOLDERID_LocalAppData);
     return folder.empty() ? std::wstring() : folder + L"\\" + name;
 }
 
 Settings Settings::load() {
     Settings s;
-    const std::wstring path = settingsPath(false);
+    const std::wstring path = dataFile(L"Photovisio.ini");
     if (path.empty()) return s;
 
     // One read of the whole section rather than a file access per key: this runs at launch.
@@ -83,14 +85,8 @@ Settings Settings::load() {
 
     s.sortOrder = static_cast<SortOrder>(std::clamp(number(L"SortOrder", 0), 0, 4));
     s.descending = flag(L"Descending", s.descending);
-    s.loop = false;
     s.wheelNavigates = flag(L"WheelNavigates", s.wheelNavigates);
-    s.escapeCloses = false;
     s.slideshowSeconds = std::clamp(number(L"SlideshowSeconds", s.slideshowSeconds), 1, 300);
-    // OpenIn replaced StartFullScreen (on/off); an older Photovisio.ini still says which it was.
-    const int before = values.count(L"StartFullScreen") ? (flag(L"StartFullScreen", false) ? 0 : 1) : s.openIn;
-    s.openIn = std::clamp(number(L"OpenIn", before), 0, 2);
-    s.wasFullScreen = flag(L"WasFullScreen", s.wasFullScreen);
     s.enlargeSmall = flag(L"EnlargeSmall", s.enlargeSmall);
     s.background = static_cast<COLORREF>(number(L"Background", static_cast<int>(s.background)));
     s.showInfo = flag(L"ShowInfo", s.showInfo);
@@ -103,29 +99,21 @@ Settings Settings::load() {
     s.cacheMB = std::clamp(number(L"CacheMB", s.cacheMB), 0, 65536);
     s.saveQuality = std::clamp(number(L"SaveQuality", s.saveQuality), 30, 100);
     s.keepAdjustments = flag(L"KeepAdjustments", s.keepAdjustments);
-    s.pdfLayout = std::clamp(number(L"PdfLayout", s.pdfLayout), 0, 3);
-    s.pdfRightToLeft = flag(L"PdfRightToLeft", s.pdfRightToLeft);
     s.includePictures = flag(L"IncludePictures", s.includePictures);
-    // Until it's saved, an older Photovisio.ini's PdfNavigation says: on unless it skipped PDFs (2).
-    s.includePdfs = false;
-    s.rememberPdfZoom = flag(L"RememberPdfZoom", s.rememberPdfZoom);
     s.includeVideos = flag(L"IncludeVideos", s.includeVideos);
     s.videoAutoplay = flag(L"VideoAutoplay", s.videoAutoplay);
     s.videoPreviews = flag(L"VideoPreviews", s.videoPreviews);
-    s.videoLoopShort = false;
     s.subtitleMode = std::clamp(number(L"SubtitleMode", s.subtitleMode), 0, 1);
     s.subtitleLanguage = std::max(0, number(L"SubtitleLanguage", s.subtitleLanguage));
     s.videoVolume = std::clamp(number(L"VideoVolume", s.videoVolume), 0, 100);
     s.videoMuted = flag(L"VideoMuted", s.videoMuted);
-    s.holdToZoom = std::clamp(number(L"HoldToZoom", s.holdToZoom), 0, 2);
+    s.holdToZoom = number(L"HoldToZoom", 0) >= 2;  // 2 enables images in older profiles.
     s.holdZoomPercent = std::clamp(number(L"HoldZoomPercent", s.holdZoomPercent), 150, 400);
-    s.windowRect = {number(L"WindowLeft", 0), number(L"WindowTop", 0), number(L"WindowRight", 0), number(L"WindowBottom", 0)};
-    s.maximized = flag(L"Maximized", false);
     return s;
 }
 
 void Settings::save() const {
-    const std::wstring path = settingsPath(true);
+    const std::wstring path = dataFile(L"Photovisio.ini");
     if (path.empty()) return;
     std::wstring section;
     auto put = [&](const wchar_t* key, long long value) {
@@ -136,12 +124,8 @@ void Settings::save() const {
     };
     put(L"SortOrder", static_cast<int>(sortOrder));
     put(L"Descending", descending);
-    put(L"Loop", loop);
     put(L"WheelNavigates", wheelNavigates);
-    put(L"EscapeCloses", escapeCloses);
     put(L"SlideshowSeconds", slideshowSeconds);
-    put(L"OpenIn", openIn);
-    put(L"WasFullScreen", wasFullScreen);
     put(L"EnlargeSmall", enlargeSmall);
     put(L"Background", static_cast<long long>(background));
     put(L"ShowInfo", showInfo);
@@ -154,26 +138,16 @@ void Settings::save() const {
     put(L"CacheMB", cacheMB);
     put(L"SaveQuality", saveQuality);
     put(L"KeepAdjustments", keepAdjustments);
-    put(L"PdfLayout", pdfLayout);
-    put(L"PdfRightToLeft", pdfRightToLeft);
     put(L"IncludePictures", includePictures);
-    put(L"IncludePdfs", includePdfs);
-    put(L"RememberPdfZoom", rememberPdfZoom);
     put(L"IncludeVideos", includeVideos);
     put(L"VideoAutoplay", videoAutoplay);
     put(L"VideoPreviews", videoPreviews);
-    put(L"VideoLoopShort", videoLoopShort);
     put(L"SubtitleMode", subtitleMode);
     put(L"SubtitleLanguage", subtitleLanguage);
     put(L"VideoVolume", videoVolume);
     put(L"VideoMuted", videoMuted);
-    put(L"HoldToZoom", holdToZoom);
+    put(L"HoldToZoom", holdToZoom ? 2 : 0);
     put(L"HoldZoomPercent", holdZoomPercent);
-    put(L"WindowLeft", windowRect.left);
-    put(L"WindowTop", windowRect.top);
-    put(L"WindowRight", windowRect.right);
-    put(L"WindowBottom", windowRect.bottom);
-    put(L"Maximized", maximized);
     section += L'\0';
     WritePrivateProfileSectionW(kSection, section.c_str(), path.c_str());
 }
