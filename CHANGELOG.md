@@ -1,5 +1,14 @@
 # Historique · Changelog
 
+## [0.7.1 · Windows et Linux · Préversion / Pre-release](https://github.com/Metathesus/Photovisio/releases/tag/v0.7.1)
+
+- Première préversion Linux publique pour Ubuntu amd64, en français. Explorateur Qt 6, favoris, partages SMB, lecture vidéo intégrée, diaporama et outils photo.
+- First public Linux preview for Ubuntu amd64 with a French interface, Qt 6 browser, SMB shares, embedded video, slideshows and photo tools.
+
+- En plein écran, menus photo et vidéo simplifiés, sous-menus Édition et Affichage, et accès à Envoyer vers. Ctrl+C copie la photo en pleine résolution avec les corrections.
+- E ouvre les ajustements. Maintenir B masque les corrections le temps de comparer. Les réglages mémorisés par photo se gèrent dans Paramètres → Outils.
+- Streamlined full-screen menus with Send to, Edit and Display. Ctrl+C copies the adjusted image at full resolution. Press E to adjust, hold B to compare and manage saved photo adjustments in Settings → Tools.
+
 ## [0.7.0 · 2026-12-25 · Préversion Windows / Windows pre-release](https://github.com/Metathesus/Photovisio/releases/tag/v0.7.0)
 
 - Gestion des dossiers dans l’arborescence, glisser droit vers l’Explorateur Windows et menu « Envoyer vers » avec favoris et destinations récentes.
@@ -8,6 +17,13 @@
 
 - Le diaporama peut continuer dans les dossiers voisins. Le choix du dossier de démarrage indique clairement le dossier utilisé.
 - Slideshows can continue in sibling folders. Startup settings clarify which folder will open.
+
+## 0.6.0 · Versions locales / Local builds
+
+- Windows et Linux · Le diaporama peut continuer dans les dossiers voisins. Le libellé du dossier de démarrage précise qu’il s’agit du dossier actuellement ouvert.
+- Linux · Paramètres réorganisés, choix du dossier initial et gestion des montages SMB temporaires avec historique sans mot de passe.
+- Windows and Linux · Optional slideshow across sibling folders and clearer startup folder controls.
+- Linux · Grouped settings, startup folder selection and temporary SMB mounts with password-free history.
 
 ## [0.5.1 · 2026-12-22 · Préversion / Pre-release](https://github.com/Metathesus/Photovisio/releases/tag/v0.5.1)
 

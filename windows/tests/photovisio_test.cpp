@@ -1,5 +1,6 @@
 // Photovisio regression checks. Optional argument: the three-media fixture from portable.ps1 -MediaTests.
 #include "Thumbnails.h"
+#include "ParameterStore.h"
 #include "MediaBar.h"
 #include "Displays.h"
 #include "MediaTools.h"
@@ -213,6 +214,21 @@ int wmain(int argc, wchar_t **argv) {
         check(MediaTools::saveEditors(ini, {}) && MediaTools::loadEditors(ini).empty() &&
                   GetPrivateProfileIntW(L"Explorer", L"Test", 0, ini.c_str()) == 42,
               "empty editor list persists and other settings survive");
+        {
+            auto db = childPath(dir,L"Corrections.ini");
+            auto photo = childPath(dir,L"Été=10%3D.jpg");
+            Adjustments edits;
+            edits.brightness = 0.25f;
+            edits.autoCorrect = true;
+            check(ParameterStore::save(photo, edits, db) && ParameterStore::load(photo,db)==edits &&
+                  ParameterStore::paths(db)==vector<wstring>{lowercase(photo)}, "saved photo adjustments and escaped paths");
+            check(!ParameterStore::missingLocalFile(LR"(\\server\photos\absent.jpg)") &&
+                  !ParameterStore::missingLocalFile(db) && ParameterStore::missingLocalFile(photo),
+                  "cleanup skips network shares and existing files");
+            check(ParameterStore::clear(photo,db) && !ParameterStore::load(photo,db) &&
+                  ParameterStore::paths(db).empty(), "forget saved adjustments");
+            DeleteFileW(db.c_str());
+        }
         auto profile = childPath(dir,L"Roaming");
         CreateDirectoryW(profile.c_str(),nullptr);
         if (argc > 3 && wstring(argv[3]) == L"--dialogs") check(checkDialogs(profile),"desktop dialogs");

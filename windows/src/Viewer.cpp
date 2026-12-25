@@ -3,10 +3,9 @@
 
 #include "AdjustmentsDialog.h"
 #include "Editing.h"
-#include "FileTypes.h"
+#include "ShellActions.h"
 #include "ParameterStore.h"
 #include "Language.h"
-#include "About.h"
 #include "MediaTools.h"
 #include "Displays.h"
 #include "Ui.h"
@@ -70,7 +69,6 @@ enum Command {
     CmdFirst,
     CmdLast,
     CmdLoop,
-    CmdDescending,
     CmdSlideshow,
     CmdRotateRight,
     CmdRotateLeft,
@@ -89,7 +87,6 @@ enum Command {
     CmdRecycle,
     CmdPrint,
     CmdPaste,
-    CmdCopyOriginal,
     CmdDateNow,
     CmdDateTaken,
     CmdNextPage,
@@ -97,15 +94,12 @@ enum Command {
     CmdSaveParameters,
     CmdClearParameters,
     CmdControls,
-    CmdFileTypes,
     CmdCustomInterval,
     CmdPlayPause,
     CmdMute,
     CmdNextFile,
     CmdPreviousFile,
-    CmdAbout,
     CmdExit,
-    CmdSortBase = 100,      // + SortOrder
     CmdIntervalBase = 200,  // + index into kSlideshowChoices
 };
 
@@ -373,6 +367,7 @@ LRESULT Viewer::handle(UINT message, WPARAM wParam, LPARAM lParam) {
         return 0;
 
     case WM_TIMER:
+        if (inMenu_ && (wParam == kSlideshowTimer || wParam == kVideoTickTimer)) return 0;
         if (wParam == VideoPlayer::kScrubTimer) {
             if (video_) video_->scrubRested();
             else KillTimer(hwnd_, wParam);
@@ -528,6 +523,14 @@ LRESULT Viewer::handle(UINT message, WPARAM wParam, LPARAM lParam) {
     case WM_DPICHANGED:
         // Full screen always uses the monitor bounds instead of the suggested window size.
         return 0;
+
+    case WM_KILLFOCUS:
+    case WM_KEYUP:
+        if (comparing_ && (message == WM_KILLFOCUS || wParam == 'B')) {
+            comparing_ = false;
+            render();
+        }
+        break;
 
     case WM_KEYDOWN: {
         // Bit 30: the key was already down, so this is Windows repeating a held key.
@@ -800,6 +803,10 @@ bool Viewer::onKey(WPARAM key, bool control, bool shift) {
     case 'F': case VK_F11: command(CmdBackToBrowser); break;
     case 'R': command(control ? CmdReload : CmdRotateRight); break;
     case 'L': command(CmdRotateLeft); break;
+    case 'B':
+        if (control || !current_ || showingVideo_) return false;
+        comparing_ = true;
+        break;
     case 'E': command(CmdAdjustments); break;
     case 'W': command(CmdReveal); break;
     case VK_F2: command(control ? CmdFilename : CmdInfo); break;
@@ -824,10 +831,6 @@ bool Viewer::onKey(WPARAM key, bool control, bool shift) {
     case 'P':
         if (!control) return false;
         command(CmdPrint);
-        break;
-    case 'X':
-        if (!control) return false;
-        command(CmdCopyOriginal);
         break;
     case 'V':
         if (!control) return false;
@@ -904,7 +907,7 @@ void Viewer::updateTitle() {
 }
 
 void Viewer::showContextMenu(int x, int y) {
-    const bool hasImage = current_ != nullptr;
+    const bool hasImage = current_ != nullptr && !waiting_;
     const bool hasFile = navigator_.current() != nullptr;
     const bool severalFiles = navigator_.count() > 1;
     auto add = [](HMENU menu, int id, const wchar_t* text, bool enabled = true, bool checked = false) {
@@ -916,19 +919,19 @@ void Viewer::showContextMenu(int x, int y) {
     };
     HMENU menu = CreatePopupMenu();
 
-    // 1. Moving between files.
-    add(menu, CmdNextFile, tr(L"Fichier suivant\tPage Down", L"Next file\tPage Down"), severalFiles);
-    add(menu, CmdPreviousFile, tr(L"Fichier précédent\tPage Up", L"Previous file\tPage Up"), severalFiles);
-    HMENU navigation = CreatePopupMenu();
-    add(navigation, CmdFirst, tr(L"Premier fichier\tHome", L"First file\tHome"), severalFiles);
-    add(navigation, CmdLast, tr(L"Dernier fichier\tEnd", L"Last file\tEnd"), severalFiles);
-    submenu(menu, navigation, L"Navigation");
-    HMENU order = CreatePopupMenu();
-    const wchar_t* orders[] = {tr(L"Nom du fichier", L"File name"), tr(L"Date de modification", L"Date modified"), tr(L"Date de création", L"Date created"), tr(L"Taille", L"File size"), tr(L"Aléatoire", L"Random")};
-    for (int i = 0; i < 5; ++i) add(order, CmdSortBase + i, orders[i], true, static_cast<int>(settings_.sortOrder) == i);
-    separator(order);
-    add(order, CmdDescending, tr(L"Décroissant", L"Descending"), true, settings_.descending);
-    submenu(menu, order, tr(L"Trier par", L"Display order"));
+    if (!showingVideo_) {
+        HMENU zoom = CreatePopupMenu();
+        add(zoom, CmdZoomIn, tr(L"Zoom avant\t+", L"Zoom in\t+"), hasImage);
+        add(zoom, CmdZoomOut, tr(L"Zoom arrière\t-", L"Zoom out\t-"), hasImage);
+        add(zoom, CmdFit, tr(L"Adapter à l’écran\t0", L"Fit to window\t0"), hasImage);
+        add(zoom, CmdActual, tr(L"Taille réelle (100 %)\t1", L"Actual size (100%)\t1"), hasImage);
+        submenu(menu, zoom, L"Zoom");
+    } else {
+        const bool open = video_ && video_->isOpen();
+        add(menu, CmdPlayPause, open && !video_->paused() ? L"Pause" : tr(L"Lecture", L"Play"), open);
+        add(menu, CmdMute, tr(L"Muet\tM", L"Mute\tM"), open);
+        if (open) video_->appendTrackMenus(menu);
+    }
     HMENU slideshow = CreatePopupMenu();
     add(slideshow, CmdSlideshow, slideshow_ ? tr(L"Arrêter le diaporama\tS", L"Stop slideshow\tS") : tr(L"Démarrer le diaporama\tS", L"Start slideshow\tS"),
         severalFiles || nextFolder());
@@ -943,108 +946,90 @@ void Viewer::showContextMenu(int x, int y) {
     submenu(menu, slideshow, tr(L"Diaporama", L"Slideshow"));
     separator(menu);
 
-    // 2. What's particular to this kind of file.
-    auto zoomMenu = [&] {
-        HMENU zoom = CreatePopupMenu();
-        add(zoom, CmdZoomIn, tr(L"Zoom avant\t+", L"Zoom in\t+"), hasImage);
-        add(zoom, CmdZoomOut, tr(L"Zoom arrière\t-", L"Zoom out\t-"), hasImage);
-        add(zoom, CmdFit, tr(L"Adapter à l’écran\t0", L"Fit to window\t0"), hasImage);
-        add(zoom, CmdActual, tr(L"Taille réelle (100%)\t1", L"Actual size (100%)\t1"), hasImage);
-        submenu(menu, zoom, L"Zoom");
-    };
-    if (showingVideo_) {
-        const bool open = video_ && video_->isOpen();
-        add(menu, CmdPlayPause, open && !video_->paused() ? L"Pause" : tr(L"Lecture", L"Play"), open);
-        add(menu, CmdMute, tr(L"Muet\tM", L"Mute\tM"), open);
-        if (open) video_->appendTrackMenus(menu);  // Subtitles, and Audio track when there's a choice
-    } else {
-        if (hasPages()) {
-            add(menu, CmdNextPage, tr(L"Page suivante\t]", L"Next page\t]"));
-            add(menu, CmdPreviousPage, tr(L"Page précédente\t[", L"Previous page\t["));
-        }
-        zoomMenu();
-        HMENU autoZoom = CreatePopupMenu();
-        add(autoZoom, CmdEnlarge, tr(L"Agrandir les petites images", L"Enlarge small images to fit"), true, settings_.enlargeSmall);
-        submenu(menu, autoZoom, tr(L"Zoom automatique", L"Auto zoom mode"));
-        HMENU transform = CreatePopupMenu();
+    auto date = CreatePopupMenu();
+    add(date, CmdDateNow, tr(L"Maintenant", L"Now"), hasFile);
+    if (!showingVideo_) {
+        add(date, CmdDateTaken, tr(L"Date de prise de vue (EXIF)", L"Date taken (EXIF)"), hasImage && current_->info.takenTime != 0);
+        auto edit = CreatePopupMenu();
+        auto transform = CreatePopupMenu();
         add(transform, CmdRotateRight, tr(L"Rotation à droite\tR", L"Rotate right\tR"), hasImage);
         add(transform, CmdRotateLeft, tr(L"Rotation à gauche\tL", L"Rotate left\tL"), hasImage);
-        separator(transform);
-        add(transform, CmdCrop, tr(L"Recadrer la sélection\tEnter", L"Crop to selection\tEnter"), hasSelection_);
-        add(transform, CmdRevert, tr(L"Annuler les modifications", L"Revert all edits"), edited_ || !adjustments_.isIdentity() || quarterTurns_ != 0);
-        submenu(menu, transform, tr(L"Transformer l’image", L"Transform image"));
-        add(menu, CmdAutoCorrect, tr(L"Correction automatique\tF5", L"Auto correction\tF5"), hasImage, adjustments_.autoCorrect);
-        add(menu, CmdAdjustments, tr(L"Réglages...\tE", L"Adjustments...\tE"), hasImage);
-        add(menu, CmdKeepAdjustments, tr(L"Conserver les réglages\tF4", L"Keep parameters\tF4"), true, settings_.keepAdjustments);
-        add(menu, CmdSaveParameters, tr(L"Enregistrer les réglages", L"Save parameters to DB"), hasFile && !adjustments_.isIdentity());
-        add(menu, CmdClearParameters, tr(L"Effacer les réglages enregistrés", L"Clear parameters from DB"),
-            hasFile && ParameterStore::load(*navigator_.current()).has_value());
+        add(transform, CmdCrop, tr(L"Recadrer la sélection\tEntrée", L"Crop to selection\tEnter"), hasSelection_);
+        submenu(edit, transform, tr(L"Transformer l’image", L"Transform image"));
+        add(edit, CmdAutoCorrect, tr(L"Correction automatique\tF5", L"Auto correction\tF5"), hasImage, adjustments_.autoCorrect);
+        add(edit, CmdAdjustments, tr(L"Ajuster l’image…\tE", L"Adjust image…\tE"), hasImage);
+        add(edit, CmdKeepAdjustments, tr(L"Appliquer aux photos suivantes\tF4", L"Apply to following photos\tF4"), true, settings_.keepAdjustments);
+        add(edit, CmdRevert, tr(L"Rétablir l’image originale", L"Restore original image"), edited_ || !adjustments_.isIdentity() || quarterTurns_);
+        separator(edit);
+        add(edit, CmdSaveAs, tr(L"Enregistrer sous…\tCtrl+S", L"Save as…\tCtrl+S"), hasImage);
+        submenu(edit, date, tr(L"Modifier la date du fichier", L"Change file modification date"));
+        submenu(menu, edit, tr(L"Édition", L"Edit"));
+    }
+    MediaTools::Menu tools;
+    if (hasFile) tools.addOpenWith(menu, *navigator_.current(), showingVideo_, false);
+    if (showingVideo_) submenu(menu, date, tr(L"Modifier la date du fichier", L"Change file modification date"));
+    else add(menu, CmdPrint, tr(L"Imprimer…\tCtrl+P", L"Print…\tCtrl+P"), hasImage);
+    separator(menu);
+    if (!showingVideo_) add(menu, CmdCopy, tr(L"Copier\tCtrl+C", L"Copy\tCtrl+C"), hasImage);
+    add(menu, CmdCopyPath, tr(L"Copier le chemin\tCtrl+Maj+C", L"Copy file path\tCtrl+Shift+C"), hasFile);
+    std::vector<std::wstring> destinations;
+    if (hasFile && appendSendMenu && sendMedia) appendSendMenu(menu,destinations);
+    add(menu, CmdRecycle, tr(L"Supprimer\tSuppr", L"Delete\tDel"), hasFile);
+    separator(menu);
+    add(menu, CmdInfo, showingVideo_ ? tr(L"Informations vidéo\tF2", L"Video information\tF2") :
+        tr(L"Informations EXIF\tF2", L"EXIF information\tF2"), true, settings_.showInfo);
+    add(menu, CmdReveal, tr(L"Voir dans l’Explorateur Windows\tW", L"Show in File Explorer\tW"), hasFile);
+    separator(menu);
+    auto display = CreatePopupMenu();
+    add(display, CmdFilename, tr(L"Afficher le nom du fichier\tCtrl+F2", L"Show filename\tCtrl+F2"), true, settings_.showFilename);
+    add(display, CmdControls, tr(L"Afficher les commandes\tCtrl+N", L"Show controls\tCtrl+N"), true, settings_.showControls);
+    if (!showingVideo_) {
+        add(display, CmdEnlarge, tr(L"Agrandir les petites images", L"Enlarge small images"), true, settings_.enlargeSmall);
+        add(display, CmdWallpaper, tr(L"Définir comme fond d’écran", L"Set as desktop wallpaper"), hasFile);
+    }
+    submenu(menu,display,tr(L"Affichage",L"Display"));
+    Displays::Menu displays;
+    if (GetSystemMetrics(SM_CMONITORS) > 1) {
+        displays.append(display);
+        add(menu, CmdNextDisplay, tr(L"Écran suivant\tCtrl+M", L"Next display\tCtrl+M"));
     }
     separator(menu);
-
-    // 3. The file itself.
-    add(menu, CmdOpen, tr(L"Ouvrir...\tCtrl+O", L"Open...\tCtrl+O"));
-    MediaTools::Menu tools;
-    if (hasFile)
-        tools.addOpenWith(menu, *navigator_.current(), showingVideo_);
-    if (!showingVideo_) add(menu, CmdSaveAs, tr(L"Exporter une copie...\tCtrl+S", L"Export a copy...\tCtrl+S"), hasImage);
-    if (!showingVideo_) add(menu, CmdPrint, tr(L"Imprimer l’image...\tCtrl+P", L"Print image...\tCtrl+P"), hasImage);
-    add(menu, CmdReload, tr(L"Recharger\tCtrl+R", L"Reload\tCtrl+R"), hasFile && !showingVideo_);
-    add(menu, CmdReveal, tr(L"Voir dans l’Explorateur Windows\tW", L"Open containing folder in Explorer\tW"), hasFile);
-    HMENU date = CreatePopupMenu();
-    add(date, CmdDateNow, tr(L"Maintenant", L"To now"), hasFile);
-    if (!showingVideo_) add(date, CmdDateTaken, tr(L"Date de prise de vue (EXIF)", L"To date taken (EXIF)"), hasImage && current_->info.takenTime != 0);
-    submenu(menu, date, tr(L"Modifier la date", L"Set modification date"));
-    if (!showingVideo_) add(menu, CmdWallpaper, tr(L"Définir comme fond d’écran", L"Set as desktop wallpaper"), hasFile);
-    separator(menu);
-
-    // 4. Clipboard.
-    if (!showingVideo_) add(menu, CmdCopy, tr(L"Copier\tCtrl+C", L"Copy to clipboard\tCtrl+C"), hasImage);
-    if (!showingVideo_) add(menu, CmdCopyOriginal, tr(L"Copier à la taille originale\tCtrl+X", L"Copy original size image\tCtrl+X"), hasImage);
-    add(menu, CmdCopyPath, tr(L"Copier le chemin\tCtrl+Shift+C", L"Copy file path\tCtrl+Shift+C"), hasFile);
-    add(menu, CmdPaste, tr(L"Coller\tCtrl+V", L"Paste from clipboard\tCtrl+V"),
-        IsClipboardFormatAvailable(CF_HDROP) || IsClipboardFormatAvailable(CF_DIB));
-    separator(menu);
-
-    // 5. Display.
-    if (!showingVideo_) add(menu, CmdInfo, tr(L"Informations (EXIF)\tF2", L"Show picture info (EXIF)\tF2"), true, settings_.showInfo);
-    add(menu, CmdFilename, tr(L"Afficher le nom du fichier\tCtrl+F2", L"Show filename\tCtrl+F2"), true, settings_.showFilename);
-    add(menu, CmdControls, tr(L"Afficher les commandes\tCtrl+N", L"Show controls\tCtrl+N"), true, settings_.showControls);
     add(menu, CmdBackToBrowser, tr(L"Retour à l’explorateur\tF11", L"Back to browser\tF11"));
-    separator(menu);
-
-    // 6. Photovisio.
-    add(menu, CmdRecycle, tr(L"Mettre à la corbeille\tDel", L"Move to Recycle Bin\tDel"), hasFile);
-    separator(menu);
-    Displays::Menu displays;
-    if (GetSystemMetrics(SM_CMONITORS) > 1)
-        add(menu, CmdNextDisplay, tr(L"Écran suivant\tCtrl+M", L"Next display\tCtrl+M"));
-    displays.append(menu);
-    tools.addSettings(menu);
-    add(menu, CmdFileTypes, tr(L"Applications par défaut...", L"Make Photovisio the default app..."));
-    add(menu, CmdAbout, tr(L"À propos de Photovisio...", L"About Photovisio..."));
-    separator(menu);
     add(menu, CmdExit, tr(L"Quitter", L"Exit"));
 
+    const std::wstring file = hasFile ? *navigator_.current() : L"";
+    inMenu_ = true;
     int chosen = Ui::popup(hwnd_, menu, x, y);
-    DestroyMenu(menu);  // destroys the submenus too
-    if (chosen) {
-        if (displays.select(hwnd_, chosen))
+    DestroyMenu(menu);
+    if (chosen && file == (navigator_.current() ? *navigator_.current() : L"")) {
+        if (chosen >= 12000 && chosen < 16000 && sendMedia && hasFile) {
+            const bool moving = chosen >= 14000;
+            const size_t n = (chosen-12000)%2000;
+            if (n <= destinations.size()) {
+                auto dir = n ? destinations[n-1] : Files::choose(hwnd_);
+                if (!dir.empty()) {
+                    if (moving && showingVideo_ && video_) video_->close();
+                    const bool ok = sendMedia(hwnd_,{file},dir,moving);
+                    if (ok) changed_ = true;
+                    if (moving) {
+                        auto attr = GetFileAttributesW(file.c_str());
+                        if (ok && attr == INVALID_FILE_ATTRIBUTES && GetLastError() == ERROR_FILE_NOT_FOUND)
+                            removeTransferred(file);
+                        else if (showingVideo_) showCurrent();
+                    }
+                }
+            }
+        } else if (displays.select(hwnd_, chosen))
             beginViewing(automaticDisplay_);
         else if (!tools.handle(hwnd_, chosen))
             command(chosen);
         render();
     }
+    inMenu_ = false;
 }
 
 void Viewer::command(int id) {
     if (video_ && video_->trackCommand(id)) return;
-    if (id >= CmdSortBase && id < CmdSortBase + 5) {
-        settings_.sortOrder = static_cast<SortOrder>(id - CmdSortBase);
-        settings_.save();
-        applySettings();
-        return;
-    }
     if (id >= CmdIntervalBase && id < CmdIntervalBase + static_cast<int>(std::size(kSlideshowChoices))) {
         setInterval(kSlideshowChoices[id - CmdIntervalBase]);
         return;
@@ -1055,8 +1040,7 @@ void Viewer::command(int id) {
     case CmdReload: reload(); break;
     case CmdReveal: revealInExplorer(); break;
     case CmdWallpaper: setAsWallpaper(); break;
-    case CmdCopy: copyImage(false); break;
-    case CmdCopyOriginal: copyImage(true); break;
+    case CmdCopy: copyImage(); break;
     case CmdPrint: printImage(); break;
     case CmdPaste: pasteFromClipboard(); break;
     case CmdDateNow: setModificationDate(false); break;
@@ -1071,7 +1055,6 @@ void Viewer::command(int id) {
         if (!settings_.showControls) barVisible_ = false;
         break;
     case CmdCustomInterval: setInterval(Ui::interval(hwnd_, interval())); break;
-    case CmdFileTypes: FileTypes::choose(hwnd_); break;
     case CmdCopyPath: copyPath(); break;
     case CmdInfo:
         settings_.showInfo = !settings_.showInfo;
@@ -1098,11 +1081,6 @@ void Viewer::command(int id) {
         navigator_.last();
         frame_ = 0;
         showCurrent();
-        break;
-    case CmdDescending:
-        settings_.descending = !settings_.descending;
-        settings_.save();
-        applySettings();
         break;
     case CmdSlideshow: setSlideshow(!slideshow_); break;
     case CmdZoomIn: zoomBy(1.25); break;
@@ -1138,14 +1116,23 @@ void Viewer::command(int id) {
         Adjustments changed = adjustments_;
         changed.autoCorrect = !changed.autoCorrect;
         setAdjustments(changed);
-        AdjustmentsDialog::update(adjustments_);
+        updateAdjustmentsDialog();
         break;
     }
     case CmdAdjustments:
-        if (current_) AdjustmentsDialog::show(hwnd_, adjustments_, [this](const Adjustments& a) { setAdjustments(a); });
+        if (current_ && !waiting_) {
+            setSlideshow(false);
+            AdjustmentsDialog::show(hwnd_, adjustments_, [this](const Adjustments& a) { setAdjustments(a); },
+                [this](AdjustmentsDialog::Action action) {
+                    using A = AdjustmentsDialog::Action;
+                    command(action == A::Keep ? CmdKeepAdjustments : action == A::Save ? CmdSaveParameters : CmdClearParameters);
+                });
+            updateAdjustmentsDialog();
+        }
         break;
     case CmdKeepAdjustments:
         settings_.keepAdjustments = !settings_.keepAdjustments;
+        updateAdjustmentsDialog();
         settings_.save();
         break;
     case CmdBackToBrowser: back(); break;
@@ -1158,7 +1145,6 @@ void Viewer::command(int id) {
     case CmdRecycle:
         moveToRecycleBin();
         break;
-    case CmdAbout: showPhotovisioAbout(hwnd_); break;
     case CmdExit: DestroyWindow(hwnd_); break;
     }
 }
@@ -1282,14 +1268,15 @@ void Viewer::copyPath() {
     CloseClipboard();
 }
 
-void Viewer::copyImage(bool originalSize) {
+void Viewer::copyImage() {
     if (!current_) return;
-    // Upright, as on screen (or at full resolution), with adjustments applied.
-    if (originalSize) SetCursor(LoadCursorW(nullptr, IDC_WAIT));
-    auto upright = originalSize ? fullResolutionUpright() : Editing::orient(*current_, orientation());
-    if (!upright) return;
-    if (!adjustments_.isIdentity()) {
-        if (auto adjusted = applyAdjustmentsForSaving(*upright)) upright = adjusted;
+    auto cursor = SetCursor(LoadCursorW(nullptr, IDC_WAIT));
+    auto upright = fullResolutionUpright();
+    if (upright && !adjustments_.isIdentity()) upright = applyAdjustmentsForSaving(*upright);
+    SetCursor(cursor);
+    if (!upright) {
+        showNotice(tr(L"Copie en pleine résolution impossible", L"Could not copy at full resolution"));
+        return;
     }
     if (!OpenClipboard(hwnd_)) return;
     EmptyClipboard();
@@ -1441,12 +1428,29 @@ void Viewer::setModificationDate(bool toDateTaken) {
     CloseHandle(file);
 }
 
+void Viewer::updateAdjustmentsDialog() {
+    AdjustmentsDialog::update(adjustments_, settings_.keepAdjustments, remembered_);
+}
+
 void Viewer::saveParameters() {
-    if (const std::wstring* path = navigator_.current()) ParameterStore::save(*path, adjustments_);
+    auto path = navigator_.current();
+    if (!path || waiting_ || !current_ || adjustments_.isIdentity()) return;
+    if (ParameterStore::save(*path, adjustments_)) {
+        remembered_ = true;
+        updateAdjustmentsDialog();
+        showNotice(tr(L"Réglages mémorisés pour cette photo", L"Adjustments saved for this photo"));
+    } else showNotice(tr(L"Échec de la mémorisation", L"Could not save adjustments"));
 }
 
 void Viewer::clearParameters() {
-    if (const std::wstring* path = navigator_.current()) ParameterStore::clear(*path);
+    auto path = navigator_.current();
+    if (!path || waiting_ || !current_ || !remembered_) return;
+    if (ParameterStore::clear(*path)) {
+        remembered_ = false;
+        setAdjustments({});
+        updateAdjustmentsDialog();
+        showNotice(tr(L"Réglages oubliés", L"Saved adjustments removed"));
+    } else showNotice(tr(L"Suppression impossible", L"Could not remove adjustments"));
 }
 
 // MARK: - Animation and pages
@@ -1628,7 +1632,7 @@ void Viewer::drawControlBar() {
         case CmdActual: return tr(L"Taille réelle (1)", L"Actual size (1)");
         case CmdInfo: return tr(L"Informations (F2)", L"Picture info (F2)");
         case CmdNextDisplay: return tr(L"Écran suivant (Ctrl+M)", L"Next display (Ctrl+M)");
-        case CmdAdjustments: return tr(L"Réglages (E)", L"Adjustments (E)");
+        case CmdAdjustments: return tr(L"Ajuster l’image (E)", L"Adjust image (E)");
         case CmdSlideshow: return slideshow_ ? tr(L"Arrêter le diaporama (S)", L"Stop slideshow (S)") : tr(L"Démarrer le diaporama (S)", L"Start slideshow (S)");
         case CmdBackToBrowser: return tr(L"Retour à l’explorateur (F11)", L"Back to browser (F11)");
         default: return nullptr;
@@ -1726,6 +1730,10 @@ void Viewer::moveToRecycleBin() {
         if (showingVideo_) showCurrent();
         return;
     }
+    removeTransferred(file);
+}
+
+void Viewer::removeTransferred(const std::wstring& file) {
     changed_ = true;
     pipeline_->invalidate(file);
     forgetGpu(file);
@@ -1823,8 +1831,8 @@ void Viewer::revertEdits() {
     hasSelection_ = false;
     quarterTurns_ = 0;
     setAdjustments(Adjustments{});
-    AdjustmentsDialog::update(adjustments_);
-    showCurrent();
+    updateAdjustmentsDialog();
+    showCurrent(false);
 }
 
 void Viewer::saveAs() {
@@ -1853,7 +1861,7 @@ void Viewer::saveAs() {
     ofn.nMaxFile = static_cast<DWORD>(std::size(file));
     ofn.lpstrInitialDir = folder.c_str();
     ofn.lpstrDefExt = extensions[filter - 1];
-    ofn.lpstrTitle = tr(L"Exporter une copie", L"Export a copy");
+    ofn.lpstrTitle = tr(L"Enregistrer sous", L"Save as");
     ofn.Flags = OFN_PATHMUSTEXIST | OFN_EXPLORER;
     if (!GetSaveFileNameW(&ofn)) return;
     const std::wstring target = file;
@@ -1954,7 +1962,8 @@ void Viewer::goToFile(int delta) {
     showCurrent();
 }
 
-void Viewer::showCurrent() {
+void Viewer::showCurrent(bool restore) {
+    comparing_ = false;
     if (findingAlbum_) {
         ++albumGeneration_;
         findingAlbum_ = false;
@@ -1964,17 +1973,15 @@ void Viewer::showCurrent() {
     if (waiting_) pipeline_->drop(wantedKey_);
     edited_.reset();
     hasSelection_ = false;
-    if (!settings_.keepAdjustments && !adjustments_.isIdentity()) {
-        adjustments_ = Adjustments{};
-        AdjustmentsDialog::update(adjustments_);
-    }
-    if (path) {
-        // Adjustments saved for this picture ("Save parameters to DB") come back with it.
+    if (!settings_.keepAdjustments || !restore) adjustments_ = {};
+    remembered_ = false;
+    if (path && !isVideoFile(*path)) {
         if (auto saved = ParameterStore::load(*path)) {
-            adjustments_ = *saved;
-            AdjustmentsDialog::update(adjustments_);
+            remembered_ = true;
+            if (restore) adjustments_ = *saved;
         }
-    }
+        updateAdjustmentsDialog();
+    } else AdjustmentsDialog::close();
     if (!path) {
         if (showingVideo_) leaveVideo();
         stopAnimation();
@@ -2605,7 +2612,7 @@ bool Viewer::applyEffects(ID2D1Image* input, ComPtr<ID2D1Image>& output) {
 void Viewer::drawImage(D2D1_INTERPOLATION_MODE mode) {
     for (const auto& tile : shown_->tiles) {
         ComPtr<ID2D1Image> adjusted;
-        if (applyEffects(tile.bitmap.get(), adjusted)) {
+        if (!comparing_ && applyEffects(tile.bitmap.get(), adjusted)) {
             const D2D1_POINT_2F offset{tile.rect.left, tile.rect.top};
             context_->DrawImage(adjusted.get(), &offset, nullptr, mode, D2D1_COMPOSITE_MODE_SOURCE_OVER);
             // The effects are reused for the next tile, so this one must be drawn first.
@@ -2621,11 +2628,13 @@ std::wstring Viewer::overlayText() const {
     if (!path) return {};
     const std::wstring position = std::to_wstring(navigator_.index() + 1) + L" / " + std::to_wstring(navigator_.count());
     const bool ready = current_ && samePath(current_->info.path, *path);
+    const auto mark = comparing_ ? tr(L"   ·   Avant", L"   ·   Before") :
+        remembered_ ? tr(L"   ·   Réglages mémorisés", L"   ·   Saved adjustments") : L"";
     if (!showingFullInfo()) {
-        return fileName(*path) + L"    " + position;
+        return fileName(*path) + L"    " + position + mark;
     }
 
-    std::wstring text = fileName(*path) + L"\n" + position;
+    std::wstring text = fileName(*path) + mark + L"\n" + position;
     if (!ready) return text;
     const ImageInfo& info = current_->info;
     wchar_t line[200];

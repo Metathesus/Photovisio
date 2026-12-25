@@ -305,7 +305,7 @@ void Menu::addSettings(HMENU parent) const {
     AppendMenuW(parent, MF_STRING, manage, tr(L"Gérer les éditeurs…", L"Manage editors…"));
 }
 
-void Menu::addOpenWith(HMENU parent, const wstring& file, bool video) {
+void Menu::addOpenWith(HMENU parent, const wstring& file, bool video, bool allowManage) {
     file_ = file;
     choices_.clear();
     HMENU child = CreatePopupMenu();
@@ -321,7 +321,7 @@ void Menu::addOpenWith(HMENU parent, const wstring& file, bool video) {
     }
     if (!choices_.empty()) AppendMenuW(child, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(child, MF_STRING, windowsPicker, tr(L"Choisir une autre application…", L"Choose another app…"));
-    AppendMenuW(child, MF_STRING, manage, tr(L"Gérer les éditeurs…", L"Manage editors…"));
+    if (allowManage) AppendMenuW(child, MF_STRING, manage, tr(L"Gérer les éditeurs…", L"Manage editors…"));
     AppendMenuW(parent, MF_POPUP, UINT_PTR(child), tr(L"Ouvrir avec", L"Open with"));
 }
 

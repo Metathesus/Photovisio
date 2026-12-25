@@ -26,7 +26,7 @@ bool launch(const Editor& editor, const std::wstring& path);
 class Menu {
 public:
     void addSettings(HMENU parent) const;
-    void addOpenWith(HMENU parent, const std::wstring& file, bool video);
+    void addOpenWith(HMENU parent, const std::wstring& file, bool video, bool allowManage = true);
     bool handle(HWND owner, int command) const;
 private:
     std::wstring file_;

@@ -29,7 +29,9 @@ const Slider kSliders[] = {
 constexpr int kFirstSlider = 100;
 constexpr int kAuto = 200;
 constexpr int kReset = 201;
-constexpr int kClose = 202;
+constexpr int kClose = 202, kKeep = 203, kSave = 204, kClear = 205;
+AdjustmentsDialog::Handler g_action;
+bool g_keep = false, g_remembered = false;
 
 const wchar_t* frenchLabels[] = {L"Luminosité", L"Contraste", L"Saturation", L"Gamma", L"Netteté", L"Cyan / Rouge", L"Magenta / Vert", L"Jaune / Bleu"};
 HWND g_window = nullptr;
@@ -57,11 +59,17 @@ void refresh() {
         SendMessageW(g_sliders[i], TBM_SETPOS, TRUE, position);
     }
     SendMessageW(g_auto, BM_SETCHECK, g_adjustments.autoCorrect ? BST_CHECKED : BST_UNCHECKED, 0);
+    CheckDlgButton(g_window,kKeep,g_keep ? BST_CHECKED : BST_UNCHECKED);
+    EnableWindow(GetDlgItem(g_window,kClear),g_remembered);
+    EnableWindow(GetDlgItem(g_window,kSave),!g_adjustments.isIdentity());
     g_updating = false;
 }
 
 void changed() {
-    if (!g_updating && g_changed) g_changed(g_adjustments);
+    if (!g_updating && g_changed) {
+        EnableWindow(GetDlgItem(g_window,kSave),!g_adjustments.isIdentity());
+        g_changed(g_adjustments);
+    }
 }
 
 LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
@@ -79,6 +87,9 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
     }
     case WM_COMMAND:
         switch (LOWORD(wParam)) {
+        case kKeep: g_action(AdjustmentsDialog::Action::Keep); return 0;
+        case kSave: g_action(AdjustmentsDialog::Action::Save); return 0;
+        case kClear: g_action(AdjustmentsDialog::Action::Clear); return 0;
         case kAuto:
             g_adjustments.autoCorrect = SendMessageW(g_auto, BM_GETCHECK, 0, 0) == BST_CHECKED;
             changed();
@@ -94,6 +105,9 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
             return 0;
         }
         break;
+    case WM_ACTIVATE:
+        if (LOWORD(wParam)==WA_INACTIVE) SendMessageW(GetWindow(hwnd,GW_OWNER),WM_KEYUP,'B',0);
+        break;
     case WM_CLOSE:
         DestroyWindow(hwnd);
         return 0;
@@ -108,7 +122,8 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
 
 }  // namespace
 
-void AdjustmentsDialog::show(HWND owner, const Adjustments& current, Changed onChange) {
+void AdjustmentsDialog::show(HWND owner, const Adjustments& current, Changed onChange, Handler action) {
+    g_action = std::move(action);
     g_adjustments = current;
     g_changed = std::move(onChange);
     if (g_window) {
@@ -136,20 +151,30 @@ void AdjustmentsDialog::show(HWND owner, const Adjustments& current, Changed onC
 
     const DWORD style = WS_CAPTION | WS_SYSMENU | WS_POPUP;
     const DWORD exStyle = WS_EX_CONTROLPARENT | WS_EX_TOOLWINDOW;
-    g_window = CreateWindowExW(exStyle, kClass, tr(L"Réglages", L"Adjustments"), style, 0, 0, 100, 100, owner, nullptr,
+    g_window = CreateWindowExW(exStyle, kClass, tr(L"Ajuster l’image", L"Adjust image"), style, 0, 0, 100, 100, owner, nullptr,
                                GetModuleHandleW(nullptr), nullptr);
     int y = 14;
     for (size_t i = 0; i < std::size(kSliders); ++i) {
         make(L"STATIC", french ? frenchLabels[i] : kSliders[i].label, SS_RIGHT, 10, y + 6, 110, 20);
         g_sliders[i] = make(TRACKBAR_CLASSW, L"", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP, 126, y, 260, 30, kFirstSlider + int(i));
         SendMessageW(g_sliders[i], TBM_SETRANGE, TRUE, MAKELPARAM(kSliders[i].minimum, 100));
-        y += 36;
+        y += 30;
     }
     g_auto = make(L"BUTTON", tr(L"Correction auto (F5)", L"Auto correction (F5)"), BS_AUTOCHECKBOX | WS_TABSTOP, 126, y + 4, 200, 22, kAuto);
-    y += 38;
-    make(L"BUTTON", tr(L"Réinitialiser", L"Reset"), BS_PUSHBUTTON | WS_TABSTOP, 126, y, 90, 28, kReset);
+    y += 30;
+    make(L"BUTTON", tr(L"Appliquer aux photos suivantes (F4)", L"Apply to following photos (F4)"),
+         BS_AUTOCHECKBOX | WS_TABSTOP, 14,y,370,23,kKeep);
+    y += 30;
+    make(L"BUTTON",tr(L"Mémoriser pour cette photo", L"Save for this photo"),BS_PUSHBUTTON | WS_TABSTOP,14,y,184,30,kSave);
+    make(L"BUTTON",tr(L"Oublier les réglages", L"Forget saved adjustments"),BS_PUSHBUTTON | WS_TABSTOP,204,y,182,30,kClear);
+    y += 40;
+    make(L"STATIC",tr(L"Ces ajustements ne modifient pas le fichier original.", L"Adjustments leave the original file unchanged."),SS_LEFT,14,y,375,20);
+    y += 23;
+    make(L"STATIC",tr(L"Maintenez B pour voir la photo sans correction.",L"Hold B to see the photo without corrections."),SS_LEFT,14,y,375,20);
+    y += 28;
+    make(L"BUTTON", tr(L"Réinitialiser", L"Reset"), BS_PUSHBUTTON | WS_TABSTOP, 14, y, 108, 28, kReset);
     make(L"BUTTON", tr(L"Fermer", L"Close"), BS_DEFPUSHBUTTON | WS_TABSTOP, 296, y, 90, 28, kClose);
-    y += 44;
+    y += 42;
     refresh();
 
     RECT frame{0, 0, S(400), S(y)};
@@ -162,11 +187,26 @@ void AdjustmentsDialog::show(HWND owner, const Adjustments& current, Changed onC
     ShowWindow(g_window, SW_SHOWNOACTIVATE);
 }
 
-void AdjustmentsDialog::update(const Adjustments& adjustments) {
+void AdjustmentsDialog::close() {
+    if (g_window) DestroyWindow(g_window);
+}
+
+void AdjustmentsDialog::update(const Adjustments& adjustments, bool keep, bool remembered) {
+    g_keep = keep;
+    g_remembered = remembered;
     g_adjustments = adjustments;
     if (g_window) refresh();
 }
 
 bool AdjustmentsDialog::handleMessage(MSG* message) {
-    return g_window && IsDialogMessageW(g_window, message);
+    if (!g_window) return false;
+    if ((message->hwnd == g_window || IsChild(g_window,message->hwnd)) &&
+        (message->message == WM_KEYDOWN || message->message == WM_KEYUP) &&
+        (message->wParam == 'B' || message->wParam == VK_F4 || message->wParam == VK_F5)) {
+        auto owner = GetWindow(g_window,GW_OWNER);
+        if (message->wParam == 'B' || !(message->lParam & (1L<<30)))
+            SendMessageW(owner,message->message,message->wParam,message->lParam);
+        return true;
+    }
+    return IsDialogMessageW(g_window, message);
 }

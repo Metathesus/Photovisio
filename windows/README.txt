@@ -1,4 +1,4 @@
-Photovisio 0.7.0   •   Windows x64
+Photovisio 0.7.1   •   Windows x64
 Version modifiée de Glance 0.6.34 (wards999) sous licence GNU GPL v3.
 Modified version of Glance 0.6.34 (wards999) under the GNU GPL v3.
 https://github.com/wards999/Glance/tree/v0.6.34
@@ -66,10 +66,17 @@ parcourt les dossiers de même niveau par nom (Jour 2 avant Jour 10), ignore
 les dossiers sans média du type choisi et s’arrête au dernier. Désactivée
 par défaut, elle ne change pas la navigation manuelle.
 
-E ouvre les réglages de l’affichage. Réinitialiser restaure les valeurs
-neutres. Les réglages mémorisés restent séparés de la photo. Ctrl+S
-exporte une copie sous un nouveau nom. Aucun fichier existant ne peut
-être remplacé par cet export.
+En plein écran, clic droit → Édition → Ajuster l’image (E). Maintenez B
+pour comparer sans corrections, à cadrage identique. F4 applique les réglages
+aux photos suivantes, sauf si elles ont leurs propres réglages mémorisés.
+Mémoriser pour cette photo enregistre les corrections par chemin dans
+%APPDATA%\Photovisio\Parameters.ini. Les rotations et recadrages sont exclus.
+Réinitialiser remet les curseurs à zéro. Rétablir l’image originale annule
+aussi rotation et recadrage pour cet affichage. Oublier les réglages efface
+la mémorisation. Dans Paramètres → Outils, gérez les réglages mémorisés.
+Ctrl+S enregistre sous un nouveau nom, sans remplacer de fichier existant.
+Ctrl+C copie l’image corrigée en pleine résolution. Envoyer vers transfère
+le fichier lui-même, sans appliquer les corrections d’affichage.
 
 Ouvrir une photo avec Photovisio depuis Windows lance le plein écran.
 Dans la roue dentée, ouvrez « Applications par défaut ». Cochez les extensions,
@@ -207,9 +214,14 @@ Enable “Slideshow: continue in the next folder” in Settings to visit sibling
 folders in natural name order, skipping folders without matching media.
 The slideshow stops at the last folder. Manual navigation is unchanged.
 Right-click this button to choose the photo interval. Videos play to the end.
-E opens display adjustments. Reset restores neutral values. Saved adjustments
-stay separate from the image. Ctrl+S exports a new copy. Existing files are
-protected against replacement by this command.
+Right-click → Edit → Adjust image (E). Hold B to compare without corrections
+at the same framing. F4 carries adjustments to subsequent photos unless they
+have saved adjustments. Save for this photo stores corrections by path in
+%APPDATA%\Photovisio\Parameters.ini, excluding crops and rotations.
+Reset clears sliders. Restore original image also undoes crops and rotations
+for this view. Forget removes the saved entry. Manage entries in Settings →
+Tools. Ctrl+S saves to a new file only. Ctrl+C copies the adjusted image at
+full resolution. Send to transfers the file without applying display edits.
 
 Switch between Thumbnails and Details without losing the selection. Click
 column headings to sort or reverse the order. Drag column borders to resize.

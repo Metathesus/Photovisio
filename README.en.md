@@ -3,21 +3,31 @@
   <img src="docs/branding/photovisio-light.png" width="424" alt="Photovisio">
 </picture>
 
-# Photovisio for Windows x64
+# Photovisio for Windows and Linux
 
 [Français](README.md) · [User guide](windows/README.txt) · [Build](BUILD.md) · [Changes](CHANGELOG.md)
 
 Photovisio is a lightweight alternative to XnView MP, ACDSee and IrfanView for
-browsing, organizing and viewing photos and videos on Windows. Browse local folders
+browsing, organizing and viewing photos and videos. Browse local folders
 and network shares, switch to full screen and return to the same selection.
 Video playback uses hardware acceleration when available. The interface follows
-the Windows colour scheme and supports English and French.
+the Windows colour scheme and supports English and French on Windows.
+The native Qt 6 Linux preview currently has a French interface.
 
-**[Download Photovisio 0.7.0 for Windows x64](https://github.com/Metathesus/Photovisio/releases/download/v0.7.0/Photovisio-0.7.0-pv1-win64.zip)** · Portable pre-release
+**[Download Photovisio 0.7.1 for Ubuntu amd64](https://github.com/Metathesus/Photovisio/releases/download/v0.7.1/Photovisio-Linux-0.7.1-amd64.deb)** · [Linux guide in French](linux/README.md)
+
+From your download folder, run `sudo apt install ./Photovisio-Linux-0.7.1-amd64.deb`.
+
+**[Download Photovisio 0.7.1 for Windows x64](https://github.com/Metathesus/Photovisio/releases/download/v0.7.1/Photovisio-0.7.1-pv1-win64.zip)** · Portable pre-release
 
 Extract the ZIP and run `Photovisio.exe`. Keep the included
-`libmpv-2.dll` next to it for video playback. The [release page](https://github.com/Metathesus/Photovisio/releases/tag/v0.7.0)
+`libmpv-2.dll` next to it for video playback. The [release page](https://github.com/Metathesus/Photovisio/releases/tag/v0.7.1)
 also provides the application source, video engine source and SHA-256 checksums.
+
+## Windows controls
+
+Press E to adjust a photo, hold B to compare and press Ctrl+S to create a new file.
+Windows caches are stored under `%LOCALAPPDATA%\Photovisio`.
 
 | Action | Control |
 | --- | --- |

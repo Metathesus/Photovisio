@@ -1,10 +1,16 @@
-# Photovisio 0.7.0 · Paquets du 25 décembre 2026
+# Photovisio 0.7.1 · Paquets du 25 décembre 2026
 
-## Préversion Windows 0.7.0 pv1
+## Préversion Linux 0.7.1
 
-La [préversion](https://github.com/Metathesus/Photovisio/releases/tag/v0.7.0) accompagne
-le [code de Photovisio](https://github.com/Metathesus/Photovisio/releases/download/v0.7.0/Photovisio-0.7.0-source.zip)
-d’une [archive des sources du moteur vidéo](https://github.com/Metathesus/Photovisio/releases/download/v0.7.0/Photovisio-pv1-dependencies-source.zip).
+Le [paquet pour Ubuntu amd64](https://github.com/Metathesus/Photovisio/releases/download/v0.7.1/Photovisio-Linux-0.7.1-amd64.deb)
+est accompagné des [sources Linux et du script de construction](https://github.com/Metathesus/Photovisio/releases/download/v0.7.1/Photovisio-Linux-0.7.1-source.tar.gz).
+Les bibliothèques et outils système sont installés séparément par APT.
+
+## Préversion Windows 0.7.1 pv1
+
+La [préversion](https://github.com/Metathesus/Photovisio/releases/tag/v0.7.1) accompagne
+le [code de Photovisio](https://github.com/Metathesus/Photovisio/releases/download/v0.7.1/Photovisio-0.7.1-source.zip)
+d’une [archive des sources du moteur vidéo](https://github.com/Metathesus/Photovisio/releases/download/v0.7.1/Photovisio-pv1-dependencies-source.zip).
 Le moteur et ses sources sont identiques à ceux de la version 0.3.2 pv1. Cette archive contient 19 archives, leurs empreintes, les licences et les scripts de compilation.
 Le ZIP Windows inclut les notices dans `VIDEO-NOTICES.md` et `licences/`.
 La DLL pv1 a pour SHA-256 `64ef5359a2dae27775caa7f5e590d9d00bf4ca04f966910307fd9797f93ee6a6`.

@@ -1,6 +1,7 @@
 // The Photovisio browser owns a single persistent viewer, created on demand.
 #include "Browser.h"
 #include "Version.h"
+#include "ParameterStore.h"
 #include "Network.h"
 #include "Catalog.h"
 #include "FileCommands.h"
@@ -390,6 +391,10 @@ struct Browser {
         auto s = Settings::load();
         order = s.sortOrder;
         descending = s.descending;
+        viewer.appendSendMenu = [this](HMENU m,auto &dirs){ appendSendMenu(m,dirs); };
+        viewer.sendMedia = [this](HWND owner,const auto &files,auto dir,bool moving){
+            return sendMedia(owner,files,dir,moving);
+        };
         viewer.onReturn = [this](auto current, auto sort, bool desc) {
             if (order != sort || descending != desc)
                 sortResolution = false;
@@ -2083,7 +2088,7 @@ struct Browser {
         DestroyMenu(m);
         if (id>=12000 && id<16000 && !sendFiles.empty()) {
             auto n=(id-12000)%2000;
-            if (size_t(n)<=destinations.size()) sendMedia(sendFiles,n?destinations[n-1]:L"",id>=14000);
+            if (size_t(n)<=destinations.size()) sendMedia(win,sendFiles,n?destinations[n-1]:L"",id>=14000);
             return;
         }
         if (id == Metadata && exif.files.size() == 1) {

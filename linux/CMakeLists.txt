@@ -1,0 +1,16 @@
+cmake_minimum_required(VERSION 3.20)
+project(PhotovisioLinux VERSION 0.7.1 LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+find_package(Qt6 REQUIRED COMPONENTS PrintSupport Widgets Concurrent OpenGLWidgets)
+find_path(MPV_INCLUDE_DIR mpv/render_gl.h HINTS ${CMAKE_CURRENT_SOURCE_DIR}/../build/mpv-dev/usr/include REQUIRED)
+qt_add_executable(photovisio main.cpp)
+target_link_libraries(photovisio PRIVATE Qt6::PrintSupport Qt6::Widgets Qt6::Concurrent Qt6::OpenGLWidgets)
+target_include_directories(photovisio PRIVATE ${MPV_INCLUDE_DIR})
+qt_add_resources(photovisio branding PREFIX "/" BASE "../docs/branding" FILES "../docs/branding/photovisio.png")
+install(TARGETS photovisio RUNTIME DESTINATION bin)
+install(FILES photovisio.desktop DESTINATION share/applications)
+install(FILES ../docs/branding/photovisio.png DESTINATION share/icons/hicolor/512x512/apps)
+install(FILES ../LICENSE ../AUTHORS.md ../THIRD-PARTY-NOTICES.md README.md DESTINATION share/doc/photovisio)
+
+
+install(FILES smb.py DESTINATION lib/photovisio)

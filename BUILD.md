@@ -1,4 +1,9 @@
-# Compilation Windows x64 · Windows x64 build
+# Compilation · Build
+
+Sous Ubuntu, consultez le [guide Linux](linux/README.md) et exécutez `bash linux/package.sh` à la racine du dépôt après installation des dépendances.
+On Ubuntu, install the dependencies listed in the [Linux guide](linux/README.md) and run `bash linux/package.sh` from the repository root.
+
+## Windows x64
 
 Utilisez Visual Studio 2022 ou plus récent avec **Développement Desktop en C++**,
 le SDK Windows et CMake. Lancez PowerShell à la racine du dossier des sources.
@@ -42,13 +47,13 @@ sont extraits dans `runtime/pv1`. Les compilations suivantes réutilisent ces fi
 hors ligne. [Le script CMake](windows/video-pv1.cmake) vérifie la DLL et les notices
 à chaque compilation. En cas d’erreur d’intégrité, déplacez ce cache puis recompilez.
 Pour reconstruire la DLL, suivez le README de
-[l’archive des sources pv1](https://github.com/Metathesus/Photovisio/releases/download/v0.7.0/Photovisio-pv1-dependencies-source.zip).
+[l’archive des sources pv1](https://github.com/Metathesus/Photovisio/releases/download/v0.7.1/Photovisio-pv1-dependencies-source.zip).
 Le moteur est identique à celui de la version 0.3.2.
 
 The first build downloads and verifies the pinned 0.3.2 portable archive, extracting
 only the pv1 video DLL and its notices. Further builds verify and reuse `runtime/pv1`
 offline, including after clearing `build`. To rebuild the engine, see the README in
-[the matching pv1 sources](https://github.com/Metathesus/Photovisio/releases/download/v0.7.0/Photovisio-pv1-dependencies-source.zip).
+[the matching pv1 sources](https://github.com/Metathesus/Photovisio/releases/download/v0.7.1/Photovisio-pv1-dependencies-source.zip).
 A rebuild may have a different digest. Test it separately from the pinned cache.
 
 ## CMake

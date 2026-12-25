@@ -108,19 +108,20 @@
         }
         return dirs;
     }
-    void sendMedia(const vector<wstring>& files,wstring dir,bool moving) {
-        if (dir.empty()) dir=Files::choose(win);
-        if (dir.empty()) return;
-        if (!Files::transfer(win,files,dir,moving,undo)) {
-            MessageBoxW(win,tr(L"Transfert impossible. Vérifiez la destination.",L"Could not transfer. Check the destination."),L"Photovisio",MB_ICONWARNING);
-            return;
+    bool sendMedia(HWND owner,const vector<wstring>& files,wstring dir,bool moving) {
+        if (dir.empty()) dir=Files::choose(owner);
+        if (dir.empty()) return false;
+        if (!Files::transfer(owner,files,dir,moving,undo)) {
+            MessageBoxW(owner,tr(L"Transfert impossible. Vérifiez la destination.",L"Could not transfer. Check the destination."),L"Photovisio",MB_ICONWARNING);
+            return false;
         }
         auto dirs=recentDestinations();
         erase_if(dirs,[&](auto &d){return samePath(d,dir);});
         dirs.insert(dirs.begin(),dir);
         for (size_t i=0;i<dirs.size() && i<6;++i) prefs.put(L"SendTo"+to_wstring(i),dirs[i]);
-        if (moving) openFolder(path);
-        SetTimer(win,1,850,nullptr);
+        if (owner==win && moving) openFolder(path);
+        if (win) SetTimer(win,1,850,nullptr);
+        return true;
     }
     void appendSendMenu(HMENU parentMenu,vector<wstring>& dirs) {
         dirs=recentDestinations();

@@ -9,7 +9,7 @@ endif()
 
 # Build the media and browser code once for both the application and its tests.
 add_library(photovisio-core STATIC
-    src/Decoder.cpp src/Pipeline.cpp src/Navigator.cpp src/Settings.cpp
+    src/Decoder.cpp src/ParameterStore.cpp src/Pipeline.cpp src/Navigator.cpp src/Settings.cpp
     src/Video.cpp thumbnails/VideoThumbnail.cpp src/Editing.cpp src/Displays.cpp
     src/Network.cpp src/Thumbnails.cpp src/Catalog.cpp src/FileCommands.cpp
     src/ShellActions.cpp src/MediaTools.cpp src/Ui.cpp src/ExifTool.cpp src/ExifDialogs.cpp src/FileTypes.cpp)
@@ -20,7 +20,7 @@ target_link_libraries(photovisio-core PUBLIC
 # The viewer: a GUI app with no runtime to install.
 add_executable(Photovisio WIN32
     src/main.cpp src/Viewer.cpp src/Browser.cpp src/Adjustments.cpp
-    src/AdjustmentsDialog.cpp src/ParameterStore.cpp photovisio.rc)
+    src/AdjustmentsDialog.cpp photovisio.rc)
 target_link_libraries(Photovisio PRIVATE photovisio-core d3d11 dxgi dxguid)
 
 # Make the documents referenced by About available in plain CMake builds too.

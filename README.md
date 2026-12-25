@@ -3,24 +3,33 @@
   <img src="docs/branding/photovisio-light.png" width="424" alt="Photovisio">
 </picture>
 
-# Photovisio pour Windows x64
+# Photovisio pour Windows et Linux
 
 [English](README.en.md) · [Guide utilisateur](windows/README.txt) · [Compilation](BUILD.md) · [Versions](CHANGELOG.md)
 
 Photovisio est une alternative légère à XnView MP, ACDSee et IrfanView pour parcourir,
-organiser et visionner des photos et vidéos sous Windows. Passez de l’explorateur au
+organiser et visionner des photos et vidéos. Passez de l’explorateur au
 plein écran puis retrouvez votre sélection, sur le PC ou sur un partage réseau.
 Le lecteur vidéo utilise l’accélération matérielle quand elle est disponible.
-L’interface suit le thème de Windows et propose le français et l’anglais.
+La version Windows suit le thème du système et propose le français et l’anglais.
+La préversion Linux utilise Qt 6 et une interface sombre en français.
 
-**[Télécharger Photovisio 0.7.0 pour Windows x64](https://github.com/Metathesus/Photovisio/releases/download/v0.7.0/Photovisio-0.7.0-pv1-win64.zip)** · Préversion portable
+**[Télécharger Photovisio 0.7.1 pour Ubuntu amd64](https://github.com/Metathesus/Photovisio/releases/download/v0.7.1/Photovisio-Linux-0.7.1-amd64.deb)** · [Guide Linux](linux/README.md)
+
+Depuis le dossier de téléchargement, exécutez `sudo apt install ./Photovisio-Linux-0.7.1-amd64.deb`.
+
+**[Télécharger Photovisio 0.7.1 pour Windows x64](https://github.com/Metathesus/Photovisio/releases/download/v0.7.1/Photovisio-0.7.1-pv1-win64.zip)** · Préversion portable
 
 Décompressez le ZIP et lancez `Photovisio.exe`.
 Gardez `libmpv-2.dll` à côté de l’exécutable pour lire les vidéos. Le ZIP contient
-le moteur vidéo. La [page de la version](https://github.com/Metathesus/Photovisio/releases/tag/v0.7.0)
+le moteur vidéo. La [page de la version](https://github.com/Metathesus/Photovisio/releases/tag/v0.7.1)
 regroupe aussi les sources de Photovisio, celles du moteur vidéo et les empreintes SHA-256.
 
-## Prise en main
+## Prise en main sous Windows
+
+En plein écran, ouvrez **Édition → Ajuster l’image** avec E. Maintenez B
+pour comparer avant et après correction. Ctrl+S crée un nouveau fichier.
+Les caches se trouvent dans `%LOCALAPPDATA%\Photovisio`.
 
 | Action | Commande |
 | --- | --- |

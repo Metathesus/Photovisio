@@ -56,6 +56,8 @@ public:
     }
     void toggleNextFolder() { settings_.slideshowNextFolder = !nextFolder(); settings_.save(); }
     std::function<void(const std::wstring&, SortOrder, bool)> onReturn;
+    std::function<void(HMENU,std::vector<std::wstring>&)> appendSendMenu;
+    std::function<bool(HWND,const std::vector<std::wstring>&,std::wstring,bool)> sendMedia;
     HWND window() const { return hwnd_; }
     int interval() const { return settings_.slideshowSeconds; }
     void setInterval(int seconds);
@@ -102,7 +104,7 @@ private:
     void forgetGpu(const std::wstring& path);
 
     // Images
-    void showCurrent();
+    void showCurrent(bool restore = true);
     void show(const DecodeKey& key, const std::shared_ptr<Decoded>& image, bool resetView);
     void onDecoded(std::unique_ptr<DecodeResult> result);
     void prefetchNeighbors();
@@ -192,7 +194,7 @@ private:
     unsigned albumGeneration_ = 0;
     bool findingAlbum_ = false, slidePictures_ = true, slideVideos_ = true;
     /// `originalSize`: the full-resolution picture, rather than what's on screen.
-    void copyImage(bool originalSize);
+    void copyImage();
     void copyPath();
     void revealInExplorer();
     void setAsWallpaper();
@@ -273,6 +275,9 @@ private:
     double savedCenterY_ = 0;
     ZoomMode savedMode_ = ZoomMode::Fit;
 
+    bool comparing_ = false, remembered_ = false, inMenu_ = false;
+    void updateAdjustmentsDialog();
+    void removeTransferred(const std::wstring& file);
     Adjustments adjustments_;
     Levels levels_;
     std::wstring levelsFor_;

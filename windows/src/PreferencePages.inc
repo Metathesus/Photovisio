@@ -1,5 +1,75 @@
     // Modal settings with a fixed set of focusable controls. Only the visible
     // page is bound, so changes never overwrite another page's preferences.
+    struct SavedPhotos : Ui::Dialog {
+        vector<wstring> paths;
+        void refresh() {
+            paths=ParameterStore::paths();
+            HWND list=GetDlgItem(h,512);
+            SendMessageW(list,LB_RESETCONTENT,0,0);
+            HDC dc=GetDC(list);
+            auto old=SelectObject(dc,HFONT(SendMessageW(list,WM_GETFONT,0,0)));
+            LONG width=0;
+            for (auto &path:paths) {
+                SendMessageW(list,LB_ADDSTRING,0,LPARAM(path.c_str()));
+                SIZE size{};
+                GetTextExtentPoint32W(dc,path.c_str(),int(path.size()),&size);
+                width=max(width,size.cx);
+            }
+            SelectObject(dc,old);
+            ReleaseDC(list,dc);
+            SendMessageW(list,LB_SETHORIZONTALEXTENT,width+12,0);
+            label(511,(wstring(tr(L"Photos avec réglages mémorisés  ·  ",L"Photos with saved adjustments  ·  "))+to_wstring(paths.size())).c_str());
+            EnableWindow(GetDlgItem(h,514),FALSE);
+            for (int id:{515,516}) EnableWindow(GetDlgItem(h,id),!paths.empty());
+        }
+        void forget(int id) {
+            vector<wstring> targets;
+            if (id==514) {
+                auto i=SendDlgItemMessageW(h,512,LB_GETCURSEL,0,0);
+                if (size_t(i)<paths.size()) targets.push_back(paths[i]);
+            } else if (id==515) {
+                for (auto &path:paths) if (ParameterStore::missingLocalFile(path)) targets.push_back(path);
+            } else targets=paths;
+            if (targets.empty()) {
+                MessageBoxW(h,tr(L"Aucune photo locale manquante.",L"No missing local photos."),L"Photovisio",MB_OK);
+                return;
+            }
+            auto question=wstring(tr(L"Oublier les réglages de ces photos ? Les fichiers resteront intacts.",
+                                      L"Forget these adjustments? Photo files will be untouched."));
+            question+=L"\n\n"+(targets.size()==1 ? targets.front() : to_wstring(targets.size())+L" photos");
+            if (MessageBoxW(h,question.c_str(),L"Photovisio",MB_YESNO|MB_DEFBUTTON2|MB_ICONQUESTION)!=IDYES) return;
+            bool ok=true;
+            for (auto &path:targets) if(!ParameterStore::clear(path)) ok=false;
+            refresh();
+            if (!ok) MessageBoxW(h,tr(L"Certains réglages restent enregistrés.",L"Some settings could not be removed."),L"Photovisio",MB_ICONWARNING);
+        }
+        static INT_PTR CALLBACK proc(HWND h,UINT m,WPARAM wp,LPARAM lp) {
+            auto p=reinterpret_cast<SavedPhotos*>(GetWindowLongPtrW(h,DWLP_USER));
+            if (m==WM_INITDIALOG) {
+                p=reinterpret_cast<SavedPhotos*>(lp);
+                SetWindowLongPtrW(h,DWLP_USER,lp);
+                p->init(h);
+                SetWindowTextW(h,tr(L"Réglages photo mémorisés",L"Saved photo adjustments"));
+                p->label(513,tr(L"Le nettoyage ignore les lecteurs réseau et amovibles. Seuls les réglages sont supprimés.",
+                                L"Cleanup skips network and removable drives. Only adjustments are removed."));
+                p->label(514,tr(L"Oublier la sélection",L"Forget selected"));
+                p->label(515,tr(L"Nettoyer les absents",L"Clean up missing files"));
+                p->label(516,tr(L"Tout oublier",L"Forget all"));
+                p->label(IDCANCEL,tr(L"Fermer",L"Close"));
+                p->refresh();
+                return TRUE;
+            }
+            if (!p) return FALSE;
+            if (m==WM_COMMAND) {
+                int id=LOWORD(wp);
+                if (id==IDCANCEL) {EndDialog(h,0);return TRUE;}
+                if (id==512 && HIWORD(wp)==LBN_SELCHANGE) EnableWindow(GetDlgItem(h,514),TRUE);
+                if (id>=514 && id<=516) p->forget(id);
+                return TRUE;
+            }
+            return p->colors(m,wp,lp);
+        }
+    };
     struct Pages : Ui::Dialog {
         Browser &app;
         int page;
@@ -94,6 +164,10 @@
                 break;
             case 5:
                 tools(1);
+                add(tr(L"Réglages photo mémorisés…",L"Saved photo adjustments…"),[this]{
+                    SavedPhotos dialog;
+                    DialogBoxParamW(app.instance,MAKEINTRESOURCEW(510),h,SavedPhotos::proc,LPARAM(&dialog));
+                });
                 add(tr(L"Commandes ExifTool…",L"ExifTool commands…"),[this]{ExifTool::configure(h);});
                 leave(tr(L"Rechercher les doublons",L"Find duplicates"),Duplicates);
                 add(tr(L"Effacer les destinations récentes",L"Clear recent destinations"),[this]{

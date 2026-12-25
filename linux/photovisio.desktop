@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Photovisio
+Comment=Photo and video browser
+Comment[fr]=Explorateur de photos et vidéos
+Exec=photovisio %f
+Icon=photovisio
+Terminal=false
+Categories=Graphics;Viewer;
+MimeType=image/jpeg;image/png;image/webp;image/bmp;video/mp4;video/x-matroska;video/webm;
