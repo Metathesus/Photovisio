@@ -87,6 +87,7 @@ Settings Settings::load() {
     s.descending = flag(L"Descending", s.descending);
     s.wheelNavigates = flag(L"WheelNavigates", s.wheelNavigates);
     s.slideshowSeconds = std::clamp(number(L"SlideshowSeconds", s.slideshowSeconds), 1, 300);
+    s.slideshowNextFolder = flag(L"SlideshowNextFolder", false);
     s.enlargeSmall = flag(L"EnlargeSmall", s.enlargeSmall);
     s.background = static_cast<COLORREF>(number(L"Background", static_cast<int>(s.background)));
     s.showInfo = flag(L"ShowInfo", s.showInfo);
@@ -102,6 +103,7 @@ Settings Settings::load() {
     s.includePictures = flag(L"IncludePictures", s.includePictures);
     s.includeVideos = flag(L"IncludeVideos", s.includeVideos);
     s.videoAutoplay = flag(L"VideoAutoplay", s.videoAutoplay);
+    s.videoAdvance = flag(L"VideoAdvance", s.videoAdvance);
     s.videoPreviews = flag(L"VideoPreviews", s.videoPreviews);
     s.subtitleMode = std::clamp(number(L"SubtitleMode", s.subtitleMode), 0, 1);
     s.subtitleLanguage = std::max(0, number(L"SubtitleLanguage", s.subtitleLanguage));
@@ -126,6 +128,7 @@ void Settings::save() const {
     put(L"Descending", descending);
     put(L"WheelNavigates", wheelNavigates);
     put(L"SlideshowSeconds", slideshowSeconds);
+    put(L"SlideshowNextFolder", slideshowNextFolder);
     put(L"EnlargeSmall", enlargeSmall);
     put(L"Background", static_cast<long long>(background));
     put(L"ShowInfo", showInfo);
@@ -141,6 +144,7 @@ void Settings::save() const {
     put(L"IncludePictures", includePictures);
     put(L"IncludeVideos", includeVideos);
     put(L"VideoAutoplay", videoAutoplay);
+    put(L"VideoAdvance", videoAdvance);
     put(L"VideoPreviews", videoPreviews);
     put(L"SubtitleMode", subtitleMode);
     put(L"SubtitleLanguage", subtitleLanguage);

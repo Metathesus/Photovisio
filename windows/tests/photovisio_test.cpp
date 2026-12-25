@@ -191,6 +191,15 @@ int wmain(int argc, wchar_t **argv) {
         auto dir = childPath(Navigator::folderOf(argv[1]), L"Transfers-" + to_wstring(GetTickCount64()));
         if (!CreateDirectoryW(dir.c_str(), nullptr))
             return 1;
+        const auto day1 = childPath(dir,L"Jour 1"), day2 = childPath(dir,L"Jour 2");
+        const auto day3 = childPath(dir,L"Jour 3"), day10 = childPath(dir,L"Jour 10");
+        for (auto &day : {day1,day2,day3,day10}) CreateDirectoryW(day.c_str(),nullptr);
+        for (auto &day : {day3,day10})
+            CopyFileW(childPath(argv[1],L"01.jpg").c_str(),childPath(day,L"photo.jpg").c_str(),TRUE);
+        auto next = Navigator::nextAlbum(day1,{L"jpg"});
+        check(next.size()==1 && next.front().path==childPath(day3,L"photo.jpg") &&
+              Navigator::nextAlbum(day10,{L"jpg"}).empty() && Navigator::nextAlbum(day1,{L"mp4"}).empty(),
+              "slideshow: natural sibling order, skip empty, respect media filter, no wrap");
         const auto ini = childPath(dir, L"editors.ini");
         HANDLE iniFile = CreateFileW(ini.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (iniFile == INVALID_HANDLE_VALUE) return 1;
@@ -291,6 +300,17 @@ int wmain(int argc, wchar_t **argv) {
               "paste copies immediately and preserves source");
         pasteItem.reset();
         pasteData.reset();
+        const auto family=childPath(dir,L"Famille"), movedFolder=childPath(dir,L"Envoi");
+        CreateDirectoryW(family.c_str(),nullptr);
+        CreateDirectoryW(movedFolder.c_str(),nullptr);
+        auto sentSrc=childPath(family,L"source.jpg"), sentCopy=childPath(family,L"copy.jpg");
+        check(Files::transfer(nullptr,{src,dupe},family,false,undo) &&
+              PathFileExistsW(sentSrc.c_str()) && PathFileExistsW(sentCopy.c_str()) && PathFileExistsW(src.c_str()),
+              "send to: copy multiple files without clipboard");
+        check(Files::transfer(nullptr,{sentSrc,sentCopy},movedFolder,true,undo) &&
+              !PathFileExistsW(sentSrc.c_str()) && !PathFileExistsW(sentCopy.c_str()) &&
+              PathFileExistsW(childPath(movedFolder,L"copy.jpg").c_str()),"send to: move multiple files");
+        check(Files::applyNames({{family,childPath(dir,L"Vacances")}}),"rename folder");
         auto names = Files::numbered({src, dupe}, L"Été");
         check(names.size() == 2 && names[0].second.ends_with(L"Été_001.jpg") && Files::applyNames(names),
               "batch rename");

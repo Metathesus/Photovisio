@@ -1,5 +1,6 @@
 // The Photovisio browser owns a single persistent viewer, created on demand.
 #include "Browser.h"
+#include "Version.h"
 #include "Network.h"
 #include "Catalog.h"
 #include "FileCommands.h"
@@ -82,7 +83,8 @@ enum Command {
     More,
     About,
     Interval,
-    ExifOptions
+    ExifOptions,
+    NextSlideFolder, CopyPath, RevealDir, Props
 };
 
 wstring clean(wstring path) {
@@ -260,6 +262,7 @@ struct Browser {
         offset = 0;
     int side = 184, focus = -1, anchor = -1, pressed = -1, hover = -1, hot = 0;
     POINT pressPoint{};
+    bool rightPress=false;
     int lastClickedItem = -1;
     bool names = true, loading = false, dragging = false, descending = false, dark = false, syncing = false;
     COLORREF bg{}, panel{}, fg{}, muted{}, line{}, accent{}, highlight{}, over{}, input{};
@@ -1173,7 +1176,8 @@ struct Browser {
         metaPending.clear();
         savePlacement();
         viewer.beginViewing(MonitorFromWindow(win, MONITOR_DEFAULTTONEAREST));
-        viewer.browse(move(files), item.file.path, order, descending);
+        viewer.browse(move(files), item.file.path, order, descending,
+                      filter != Catalog::Filter::Videos, filter != Catalog::Filter::Photos);
         ShowWindow(win, SW_HIDE);
     }
     void layout() {
@@ -1719,6 +1723,8 @@ struct Browser {
         SetFocus(address);
         SendMessageW(address, EM_SETSEL, addComputer ? 2 : 0, -1);
     }
+#include "FolderActions.inc"
+#include "PreferencePages.inc"
     void action(int id) {
         auto current = focus >= 0 ? items[focus].file.path : L"";
         if (Network::container(path) &&
@@ -1755,7 +1761,7 @@ struct Browser {
             if (id == Files::Paste || id == Files::Recycle || id == Files::Drag)
                 undo.useShell();
             Files::perform(win, Files::Action(id), path, files, {}, &undo);
-            if (id == Files::Recycle || id == Files::Drag || id == Files::Paste) {
+            if (id == Files::Recycle || id == Files::Permanent || id == Files::Drag || id == Files::Paste) {
                 openFolder(path);
                 SetTimer(win, 1, 850, nullptr);
             }
@@ -1943,6 +1949,9 @@ struct Browser {
         case Associations:
             FileTypes::choose(win);
             break;
+        case NextSlideFolder:
+            viewer.toggleNextFolder();
+            break;
         case Interval:
             viewer.setInterval(Ui::interval(win, viewer.interval()));
             break;
@@ -1972,12 +1981,14 @@ struct Browser {
             openFolder(path, {}, false);
             break;
         }
-        case More:
         case Options:
+            preferencesWindow();
+            break;
+        case More:
         case Sort: {
             POINT pos{buttons[id].left, buttons[id].bottom};
             ClientToScreen(win, &pos);
-            menu(id == More ? Options : id, pos);
+            menu(id, pos);
             break;
         }
         }
@@ -1987,6 +1998,7 @@ struct Browser {
         MediaTools::Menu tools;
         ExifTool::Menu exif;
         Displays::Menu displays;
+        vector<wstring> sendFiles, destinations;
         auto add = [&](int id, const wchar_t *title, bool check = false, bool enabled = true) {
             AppendMenuW(m, MF_STRING | (check ? MF_CHECKED : 0) | (enabled ? 0 : MF_GRAYED), id, title);
         };
@@ -1994,7 +2006,8 @@ struct Browser {
         if (kind == FilterMenu) {
             for (int i = 0; i < 4; i++)
                 add(ShowMedia + i, filterName(i), i == int(filter));
-        } else if (kind == Options) {
+        } else if (kind == More) {
+            add(Options,tr(L"Paramètres…",L"Settings…"));
             add(Sidebar, tr(L"Arborescence\tF9", L"Navigation pane\tF9"), sidebar);
             add(Grid, tr(L"Miniatures", L"Thumbnails"), !details);
             add(DetailsView, tr(L"Détails", L"Details"), details);
@@ -2005,33 +2018,12 @@ struct Browser {
                 : duplicatesOnly ? tr(L"Fermer les doublons", L"Close duplicate results")
                                  : tr(L"Rechercher les doublons", L"Find duplicates"),
                 false, !Network::container(path));
-            add(NewFolder, tr(L"Nouveau dossier…\tCtrl+Maj+N", L"New folder…\tCtrl+Shift+N"), false,
-                !Network::container(path));
             add(Undo, tr(L"Annuler l’opération\tCtrl+Z", L"Undo operation\tCtrl+Z"));
             sep();
             add(Choose, tr(L"Ouvrir un dossier…\tCtrl+O", L"Open folder…\tCtrl+O"));
             add(AddHost, tr(L"Ajouter un ordinateur au réseau…", L"Add a network computer…"));
             sep();
-            add(LastFolder, tr(L"Reprendre le dernier dossier au démarrage", L"Reopen last folder at startup"),
-                lastStartup);
-            add(SetHome, tr(L"Démarrer dans ce dossier", L"Start in this folder"),
-                !lastStartup && samePath(path, home), !Network::container(path));
-            add(HomeFolder, tr(L"Choisir le dossier de démarrage…", L"Choose startup folder…"));
-            sep();
-            add(Names, tr(L"Afficher les noms des fichiers", L"Show file names"), names);
             add(Refresh, tr(L"Actualiser\tF5", L"Refresh\tF5"));
-            sep();
-            add(French, L"Français", french);
-            add(English, L"English", !french);
-            sep();
-            displays.append(m);
-            auto duration = wstring(tr(L"Durée du diaporama…", L"Slideshow interval…")) + L"\t" +
-                            to_wstring(viewer.interval()) + L" s";
-            add(Interval, duration.c_str());
-            tools.addSettings(m);
-            add(ExifOptions, tr(L"Commandes ExifTool…", L"ExifTool commands…"));
-            add(Associations, tr(L"Applications par défaut…", L"Default apps…"));
-            add(About, tr(L"À propos de Photovisio…", L"About Photovisio…"));
         } else if (kind == Sort) {
             add(SortName, tr(L"Nom", L"Name"), !sortResolution && order == SortOrder::Name);
             add(SortModified, tr(L"Date de modification", L"Date modified"),
@@ -2065,6 +2057,8 @@ struct Browser {
                         if (!items[i].folder) files.push_back(items[i].file.path);
                     if (files.size() == selection.size()) {
                         const auto &item = items[*selection.begin()];
+                        sendFiles=files;
+                        appendSendMenu(m,destinations);
                         exif.append(m, move(files), !item.video && !item.other ? Metadata : 0);
                     }
                     sep();
@@ -2087,6 +2081,11 @@ struct Browser {
         }
         int id = Ui::popup(win, m, pos.x, pos.y);
         DestroyMenu(m);
+        if (id>=12000 && id<16000 && !sendFiles.empty()) {
+            auto n=(id-12000)%2000;
+            if (size_t(n)<=destinations.size()) sendMedia(sendFiles,n?destinations[n-1]:L"",id>=14000);
+            return;
+        }
         if (id == Metadata && exif.files.size() == 1) {
             // A folder refresh can change focus while the popup is open.
             for (int i = 0; i < count(); ++i)
@@ -2108,7 +2107,7 @@ struct Browser {
             return;
         if (id == Unpin)
             toggle(dir);
-        else if (id == ShowAll && kind == Options && filter == Catalog::Filter::All)
+        else if (id == ShowAll && kind == More && filter == Catalog::Filter::All)
             action(ShowMedia);
         else if (id)
             action(id);
@@ -2118,10 +2117,30 @@ struct Browser {
             action(GET_XBUTTON_WPARAM(msg.wParam) == XBUTTON1 ? Back : Forward);
             return true;
         }
+        if (tree && msg.hwnd==tree && (msg.message==WM_KEYDOWN || msg.message==WM_SYSKEYDOWN)) {
+            auto nodeId=TreeView_GetSelection(tree);
+            int key=int(msg.wParam), cmd=0;
+            bool control=GetKeyState(VK_CONTROL)<0, shifted=GetKeyState(VK_SHIFT)<0;
+            if (key==VK_F2) cmd=Files::Rename;
+            if (key==VK_DELETE) cmd=shifted?Files::Permanent:Files::Recycle;
+            if (control && key=='C') cmd=Files::Copy;
+            if (control && key=='X') cmd=Files::Cut;
+            if (control && key=='V') cmd=Files::Paste;
+            if (control && shifted && key=='N') cmd=NewFolder;
+            if (msg.message==WM_SYSKEYDOWN && key==VK_RETURN) cmd=Props;
+            if (cmd) {
+                if (nodes.contains(nodeId) && !(msg.lParam & (1L<<30))) treeAction(cmd,nodes.at(nodeId));
+                return true;
+            }
+        }
         if (msg.message != WM_KEYDOWN || !win || !(msg.hwnd == win || IsChild(win, msg.hwnd)))
             return false;
         int vk = int(msg.wParam);
         bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0;
+        if (ctrl && vk == VK_OEM_COMMA) {
+            preferencesWindow();
+            return true;
+        }
         if (vk == VK_F9) {
             action(Sidebar);
             return true;
@@ -2271,7 +2290,7 @@ struct Browser {
             return true;
         case VK_DELETE:
             if (!(msg.lParam & (1L << 30)))
-                action(Files::Recycle);
+                action(shift ? Files::Permanent : Files::Recycle);
             return true;
         case VK_HOME:
             i = 0;
@@ -2626,10 +2645,10 @@ struct Browser {
                 POINT cursor;
                 GetCursorPos(&cursor);
                 auto dir = treePath(cursor);
-                if (dir == Network::root)
-                    menu(Options, cursor);
+                if (Network::container(dir))
+                    menu(More, cursor);
                 else if (!dir.empty())
-                    menu(Favorite, cursor, dir);
+                    treeMenu(cursor, dir);
                 return TRUE;
             }
             break;
@@ -2835,6 +2854,20 @@ struct Browser {
             }
             return 0;
         }
+        case WM_RBUTTONDOWN: {
+            int i=hit(p);
+            if (i<0) break;
+            SetFocus(win);
+            if (!selection.contains(i)) selectUnderPointer(i);
+            rightPress=true;
+            pressed=i;
+            pressPoint=p;
+            SetCapture(win);
+            return 0;
+        }
+        case WM_RBUTTONUP:
+            if (rightPress && GetCapture()==win) ReleaseCapture();
+            break;
         case WM_MOUSEMOVE: {
             if (reordering) {
                 dragPoint = p;
@@ -2859,7 +2892,8 @@ struct Browser {
                 layout();
                 return 0;
             }
-            if (pressed >= 0 && (abs(p.x - pressPoint.x) > px(5) || abs(p.y - pressPoint.y) > px(5))) {
+            if (pressed >= 0 && (wp & (rightPress ? MK_RBUTTON : MK_LBUTTON)) &&
+                (abs(p.x - pressPoint.x) > px(5) || abs(p.y - pressPoint.y) > px(5))) {
                 pressed = -1;
                 ReleaseCapture();
                 action(Files::Drag);
@@ -2901,6 +2935,7 @@ struct Browser {
             repaint();
             return 0;
         case WM_CAPTURECHANGED:
+            rightPress=false;
             if (reordering) {
                 reordering = false;
                 clearDrag();

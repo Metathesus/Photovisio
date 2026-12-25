@@ -112,6 +112,7 @@ enum Command {
 struct FolderResult {
     std::wstring selected;  // empty: a folder was opened, show its first image
     std::vector<FileEntry> files;
+    unsigned albumGeneration = 0;
 };
 
 struct AnimationResult {
@@ -226,7 +227,10 @@ void Viewer::invalidateFile(const std::wstring& path) {
     forgetGpu(path);
 }
 
-void Viewer::browse(std::vector<FileEntry> files, const std::wstring& path, SortOrder order, bool descending) {
+void Viewer::browse(std::vector<FileEntry> files, const std::wstring& path, SortOrder order, bool descending,
+                    bool pictures, bool videos) {
+    slidePictures_ = pictures;
+    slideVideos_ = videos;
     changed_ = false;
     settings_.sortOrder = appliedSort_ = order;
     settings_.descending = appliedDescending_ = descending;
@@ -305,6 +309,20 @@ LRESULT Viewer::handle(UINT message, WPARAM wParam, LPARAM lParam) {
 
     case WM_APP_FOLDER: {
         std::unique_ptr<FolderResult> result(reinterpret_cast<FolderResult*>(lParam));
+        if (result->albumGeneration) {
+            if (!slideshow_ || !findingAlbum_ || result->albumGeneration != albumGeneration_) return 0;
+            findingAlbum_ = false;
+            if (result->files.empty()) {
+                setSlideshow(false);
+                return 0;
+            }
+            navigator_.setFiles(std::move(result->files), L"");
+            changed_ = true;
+            frame_ = 0;
+            showCurrent();
+            setSlideshow(true);
+            return 0;
+        }
         if (result->selected.empty()) {
             navigator_.setFiles(std::move(result->files), L"");
             frame_ = 0;
@@ -375,22 +393,25 @@ LRESULT Viewer::handle(UINT message, WPARAM wParam, LPARAM lParam) {
         if (wParam == kVideoTickTimer) {
             if (showingVideo_ && video_) {
                 video_->tick();
-                if (video_->finished() && navigator_.at(1)) {
+                if (video_->finished() && (slideshow_ || settings_.videoAdvance) && navigator_.at(1)) {
                     direction_ = 1;
                     goToFile(1);
                     if (slideshow_) setSlideshow(true);
+                } else if (video_->finished() && slideshow_ && !findingAlbum_) {
+                    continueSlideshow();
                 }
             }
             return 0;
         }
         if (wParam == kSlideshowTimer) {
+            if (!slideshow_ || findingAlbum_) return 0;
             if (showingVideo_ && video_ && !video_->finished()) return 0;  // a video plays to its end first
             direction_ = 1;
             if (navigator_.move(1)) {
                 frame_ = 0;
                 showCurrent();
             } else {
-                setSlideshow(false);
+                continueSlideshow();
             }
         } else if (wParam == kHoldTimer) {
             KillTimer(hwnd_, kHoldTimer);
@@ -910,7 +931,7 @@ void Viewer::showContextMenu(int x, int y) {
     submenu(menu, order, tr(L"Trier par", L"Display order"));
     HMENU slideshow = CreatePopupMenu();
     add(slideshow, CmdSlideshow, slideshow_ ? tr(L"Arrêter le diaporama\tS", L"Stop slideshow\tS") : tr(L"Démarrer le diaporama\tS", L"Start slideshow\tS"),
-        severalFiles);
+        severalFiles || nextFolder());
     separator(slideshow);
     for (int i = 0; i < static_cast<int>(std::size(kSlideshowChoices)); ++i) {
         std::wstring text = std::to_wstring(kSlideshowChoices[i]) + (kSlideshowChoices[i] == 1 ? tr(L" seconde", L" second") : tr(L" secondes", L" seconds"));
@@ -1164,8 +1185,29 @@ void Viewer::applySettings() {
     render();
 }
 
+void Viewer::continueSlideshow() {
+    if (!nextFolder() || !navigator_.current()) {
+        setSlideshow(false);
+        return;
+    }
+    if (findingAlbum_) return;
+    findingAlbum_ = true;
+    KillTimer(hwnd_, kSlideshowTimer);
+    auto dir = Navigator::folderOf(*navigator_.current());
+    std::thread([hwnd = hwnd_, dir, token = ++albumGeneration_, pictures = slidePictures_,
+                 videos = slideVideos_, sort = settings_.sortOrder, desc = settings_.descending] {
+        CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        auto files = Navigator::nextAlbum(dir, MediaTools::extensions(pictures, videos));
+        Navigator::sortEntries(files, sort, desc);
+        CoUninitialize();
+        auto result = new FolderResult{L"", std::move(files), token};
+        if (!PostMessageW(hwnd, WM_APP_FOLDER, 0, reinterpret_cast<LPARAM>(result))) delete result;
+    }).detach();
+}
+
 void Viewer::setSlideshow(bool on) {
-    if (on && navigator_.count() < 2) return;
+    if (on && navigator_.count() < 2 && !nextFolder()) return;
+    if (!on) { findingAlbum_ = false; ++albumGeneration_; }
     slideshow_ = on;
     if (video_) video_->setSlideshow(on);
     if (!showingVideo_ && barVisible_) render();
@@ -1846,6 +1888,8 @@ void Viewer::saveAs() {
 
 void Viewer::open(const std::vector<std::wstring>& paths) {
     if (paths.empty()) return;
+    slidePictures_ = settings_.includePictures;
+    slideVideos_ = settings_.includeVideos;
     for (const auto& path : paths) if (Navigator::extensionOf(path) == L"pdf") return;
     frame_ = 0;
     DWORD attributes = GetFileAttributesW(paths[0].c_str());
@@ -1911,6 +1955,11 @@ void Viewer::goToFile(int delta) {
 }
 
 void Viewer::showCurrent() {
+    if (findingAlbum_) {
+        ++albumGeneration_;
+        findingAlbum_ = false;
+        if (slideshow_) setSlideshow(true);
+    }
     const std::wstring* path = navigator_.current();
     if (waiting_) pipeline_->drop(wantedKey_);
     edited_.reset();

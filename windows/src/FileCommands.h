@@ -24,4 +24,5 @@ struct Undo {
     bool run(HWND window, const std::wstring &directory);
 };
 std::wstring newFolder(HWND window, const std::wstring &dir);
+Plan folderRename(HWND window, const std::wstring &dir);
 } // namespace Files

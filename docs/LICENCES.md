@@ -1,10 +1,10 @@
-# Photovisio 0.5.1 · Paquets du 22 décembre 2026
+# Photovisio 0.7.0 · Paquets du 25 décembre 2026
 
-## Préversion Windows 0.5.1 pv1
+## Préversion Windows 0.7.0 pv1
 
-La [préversion](https://github.com/Metathesus/Photovisio/releases/tag/v0.5.1) accompagne
-le [code de Photovisio](https://github.com/Metathesus/Photovisio/releases/download/v0.5.1/Photovisio-0.5.1-source.zip)
-d’une [archive des sources du moteur vidéo](https://github.com/Metathesus/Photovisio/releases/download/v0.5.1/Photovisio-pv1-dependencies-source.zip).
+La [préversion](https://github.com/Metathesus/Photovisio/releases/tag/v0.7.0) accompagne
+le [code de Photovisio](https://github.com/Metathesus/Photovisio/releases/download/v0.7.0/Photovisio-0.7.0-source.zip)
+d’une [archive des sources du moteur vidéo](https://github.com/Metathesus/Photovisio/releases/download/v0.7.0/Photovisio-pv1-dependencies-source.zip).
 Le moteur et ses sources sont identiques à ceux de la version 0.3.2 pv1. Cette archive contient 19 archives, leurs empreintes, les licences et les scripts de compilation.
 Le ZIP Windows inclut les notices dans `VIDEO-NOTICES.md` et `licences/`.
 La DLL pv1 a pour SHA-256 `64ef5359a2dae27775caa7f5e590d9d00bf4ca04f966910307fd9797f93ee6a6`.
@@ -20,7 +20,7 @@ the executable’s statically linked MSVC runtime remains open.
 | Élément | Vérifications |
 | --- | --- |
 | [Glance 0.6.34](https://github.com/wards999/Glance/tree/961362e7ff8cc0713328b3a4eeb6c0001af17ad2) | Licence GNU GPL v3 conservée intégralement dans [LICENSE](../LICENSE). Auteurs, historique et mentions d’origine conservés. |
-| Photovisio | Adaptation Windows du 19 au 22 décembre 2026 sous la même GPL v3. Modifications décrites dans les deux README et [CHANGELOG](../CHANGELOG.md). Accès aux mentions, licence et absence de garantie dans les deux menus « À propos ». |
+| Photovisio | Adaptation Windows du 19 au 25 décembre 2026 sous la même GPL v3. Modifications décrites dans les deux README et [CHANGELOG](../CHANGELOG.md). Accès aux mentions, licence et absence de garantie dans les deux menus « À propos ». |
 | En-têtes mpv | Les trois fichiers de [l’API](../Sources/CMpv/include/mpv/) conservent leurs notices ISC de 2017 et 2018. Comparaison avec le paquet de développement sans différence de contenu hors fins de ligne. Notices reproduites dans [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md). |
 | Visuels | Origine et conditions dans [AUTHORS.md](../AUTHORS.md). PNG source et script de génération ICO inclus. Les anciens visuels de Glance restent disponibles dans l’historique Git. |
 | PDFium et bibliothèques macOS | Les mentions d’origine sont conservées à titre historique. Le code PDF et le projet macOS ont été retirés en 0.4.0. Aucune de ces bibliothèques n’est empaquetée dans son ZIP local. |

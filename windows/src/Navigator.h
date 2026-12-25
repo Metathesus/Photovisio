@@ -19,6 +19,7 @@ class Navigator {
 public:
     /// Every supported image in `folder`. Call off the UI thread: big or network folders are slow.
     static std::vector<FileEntry> scan(const std::wstring& folder, const std::unordered_set<std::wstring>& extensions);
+    static std::vector<FileEntry> nextAlbum(const std::wstring& folder, const std::unordered_set<std::wstring>& extensions);
     static FileEntry entryFor(const std::wstring& path);
     static void sortEntries(std::vector<FileEntry>& files, SortOrder order, bool descending);
 

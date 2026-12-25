@@ -1,5 +1,14 @@
 # Historique · Changelog
 
+## [0.7.0 · 2026-12-25 · Préversion Windows / Windows pre-release](https://github.com/Metathesus/Photovisio/releases/tag/v0.7.0)
+
+- Gestion des dossiers dans l’arborescence, glisser droit vers l’Explorateur Windows et menu « Envoyer vers » avec favoris et destinations récentes.
+- Paramètres regroupés en neuf rubriques avec mémorisation de la dernière rubrique ouverte.
+- Manage folders in the tree, right-drag to File Explorer and send media to favorite or recent folders. Settings now remembers the last of nine categories visited.
+
+- Le diaporama peut continuer dans les dossiers voisins. Le choix du dossier de démarrage indique clairement le dossier utilisé.
+- Slideshows can continue in sibling folders. Startup settings clarify which folder will open.
+
 ## [0.5.1 · 2026-12-22 · Préversion / Pre-release](https://github.com/Metathesus/Photovisio/releases/tag/v0.5.1)
 
 - Un seul menu **EXIF** dans l’explorateur. Les métadonnées de base restent accessibles pour une photo avec Alt+Entrée. Les métadonnées complètes et les commandes par lot apparaissent si ExifTool est disponible.

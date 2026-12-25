@@ -1,4 +1,4 @@
-Photovisio 0.5.1   •   Windows x64   •   22 décembre 2026
+Photovisio 0.7.0   •   Windows x64
 Version modifiée de Glance 0.6.34 (wards999) sous licence GNU GPL v3.
 Modified version of Glance 0.6.34 (wards999) under the GNU GPL v3.
 https://github.com/wards999/Glance/tree/v0.6.34
@@ -9,7 +9,7 @@ https://github.com/Metathesus/Photovisio
 
 FRANÇAIS
 
-Modifications Windows du 19 au 22 décembre 2026. Logiciel libre que vous
+Modifications Windows du 19 au 25 décembre 2026. Logiciel libre que vous
 pouvez copier, modifier et redistribuer sous GNU GPL v3, sans garantie.
 Voir LICENSE.txt, THIRD-PARTY-NOTICES.md, VIDEO-NOTICES.md et licences/.
 Sources de Photovisio et du moteur vidéo pv1, scripts et empreintes SHA-256
@@ -59,6 +59,12 @@ arrête le diaporama. Le bouton devient bleu en cours de diaporama.
 Un clic droit sur ce bouton permet de régler la durée des photos.
 La roue dentée propose aussi une durée de 1 à 300 secondes par photo.
 Les vidéos se jouent jusqu’au bout.
+
+Dans les paramètres, « Utiliser le dossier actuel au démarrage » enregistre
+le dossier ouvert. L’option « Diaporama : continuer dans le dossier suivant »
+parcourt les dossiers de même niveau par nom (Jour 2 avant Jour 10), ignore
+les dossiers sans média du type choisi et s’arrête au dernier. Désactivée
+par défaut, elle ne change pas la navigation manuelle.
 
 E ouvre les réglages de l’affichage. Réinitialiser restaure les valeurs
 neutres. Les réglages mémorisés restent séparés de la photo. Ctrl+S
@@ -113,6 +119,13 @@ Ctrl+clic, Maj+clic et le rectangle de sélection permettent de grouper les
 un dossier. F2 renomme la sélection. Pour plusieurs fichiers, vérifiez
 l’aperçu des noms numérotés avant de valider. Les extensions sont conservées.
 Ctrl+C/X/V copie, coupe ou colle. Déposez sur un dossier ou un favori.
+Dans l’arborescence, ces raccourcis et F2 ciblent le dossier sélectionné.
+Ctrl+Maj+N y crée un sous-dossier. Suppr utilise la corbeille si disponible.
+Maj+Suppr supprime définitivement après confirmation.
+Glissez vers l’Explorateur Windows avec le bouton droit pour choisir l’action.
+Le menu « Envoyer vers » copie ou déplace les médias vers un favori, un
+dossier récent ou un dossier au choix. Ctrl+virgule ouvre les paramètres.
+La rubrique Outils permet d’effacer les destinations récentes.
 En général, Windows déplace sur le même volume et copie entre volumes.
 Maintenez Ctrl pour copier ou Maj pour déplacer. Échap annule le geste.
 
@@ -130,7 +143,7 @@ sont dans %LOCALAPPDATA%\Photovisio, y compris les aperçus réseau.
 
 ENGLISH
 
-Windows changes made on 19–22 December 2026. You may copy, modify and
+Windows changes made on 19–25 December 2026. You may copy, modify and
 redistribute this software under the GNU GPL v3, without warranty.
 See LICENSE.txt, THIRD-PARTY-NOTICES.md, VIDEO-NOTICES.md and licences/.
 Photovisio and pv1 video engine sources, build scripts and SHA-256 checksums
@@ -190,6 +203,9 @@ for timing and other commands. Ctrl+wheel changes thumbnail size.
 
 Move the pointer to the bottom edge to reveal the full-width toolbar.
 The third button, a projection screen, turns blue during a slideshow.
+Enable “Slideshow: continue in the next folder” in Settings to visit sibling
+folders in natural name order, skipping folders without matching media.
+The slideshow stops at the last folder. Manual navigation is unchanged.
 Right-click this button to choose the photo interval. Videos play to the end.
 E opens display adjustments. Reset restores neutral values. Saved adjustments
 stay separate from the image. Ctrl+S exports a new copy. Existing files are
@@ -208,6 +224,13 @@ without scanning subfolders or deleting anything. Escape cancels the scan,
 closes results, clears search or exits the browser. F5 refreshes manually.
 
 Ctrl/Shift+click or drag a selection rectangle to select several items.
+In the folder tree, F2 and Ctrl+C/X/V target the selected folder.
+Ctrl+Shift+N creates a subfolder. Delete uses the Recycle Bin if available.
+Shift+Delete permanently deletes after confirmation. Right-drag into File
+Explorer to choose an action. Send to copies or moves media to a favorite,
+a recent destination or another folder. Ctrl+comma opens Settings.
+Clear recent destinations under Tools.
+
 Click empty space to deselect. Ctrl+Shift+N creates a folder. F2 renames
 one item or previews numbered names for multiple files, keeping extensions.
 Ctrl+C/X/V copies, cuts or pastes. Drop on a folder or favorite. Windows

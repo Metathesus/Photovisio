@@ -45,7 +45,16 @@ public:
     /// Starts decoding straight away, before the window is shown or the GPU is set up.
     void open(const std::vector<std::wstring>& paths);
     void show();
-    void browse(std::vector<FileEntry> files, const std::wstring& path, SortOrder order, bool descending);
+    void browse(std::vector<FileEntry> files, const std::wstring& path, SortOrder order, bool descending,
+                bool pictures, bool videos);
+    bool nextFolder() const { return settings_.slideshowNextFolder; }
+    const Settings& preferences() const { return settings_; }
+    void togglePreference(bool Settings::*flag) {
+        settings_.*flag = !(settings_.*flag);
+        settings_.save();
+        if (video_) video_->setOptions(videoOptions());
+    }
+    void toggleNextFolder() { settings_.slideshowNextFolder = !nextFolder(); settings_.save(); }
     std::function<void(const std::wstring&, SortOrder, bool)> onReturn;
     HWND window() const { return hwnd_; }
     int interval() const { return settings_.slideshowSeconds; }
@@ -179,6 +188,9 @@ private:
     bool onKey(WPARAM key, bool control, bool shift);
     void applySettings();
     void setSlideshow(bool on);
+    void continueSlideshow();
+    unsigned albumGeneration_ = 0;
+    bool findingAlbum_ = false, slidePictures_ = true, slideVideos_ = true;
     /// `originalSize`: the full-resolution picture, rather than what's on screen.
     void copyImage(bool originalSize);
     void copyPath();

@@ -6,7 +6,8 @@
 
 namespace Files {
 struct Undo;
-enum Action { Copy = 101, Cut, Paste, Rename, Recycle, Reveal, Drag };
+enum Action { Copy = 101, Cut, Paste, Rename, Recycle, Reveal, Permanent, Drag };
+bool transfer(HWND owner, const std::vector<std::wstring>& paths, const std::wstring& directory, bool move, Undo &undo);
 void perform(HWND owner, Action action, const std::wstring &directory, const std::vector<std::wstring> &paths,
              const std::wstring &name = {}, Undo *undo = nullptr);
 std::wstring choose(HWND owner);

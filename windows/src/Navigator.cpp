@@ -45,6 +45,37 @@ std::vector<FileEntry> Navigator::scan(const std::wstring& folder, const std::un
     return files;
 }
 
+std::vector<FileEntry> Navigator::nextAlbum(const std::wstring& folder,
+                                            const std::unordered_set<std::wstring>& extensions) {
+    // Never leave a drive or enumerate other shares on the same host.
+    if (folder.find_last_of(L"\\/") == std::wstring::npos || PathIsRootW(folder.c_str()) ||
+        PathIsUNCServerShareW(folder.c_str())) return {};
+    const auto parent = folderOf(folder);
+    std::vector<FileEntry> siblings;
+    WIN32_FIND_DATAW data{};
+    HANDLE find = FindFirstFileExW((parent + L"\\*").c_str(), FindExInfoBasic, &data,
+                                   FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
+    if (find == INVALID_HANDLE_VALUE) return {};
+    do {
+        const auto flags = data.dwFileAttributes;
+        if (!(flags & FILE_ATTRIBUTE_DIRECTORY) ||
+            (flags & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_REPARSE_POINT))) continue;
+        const std::wstring name = data.cFileName;
+        if (name != L"." && name != L"..") siblings.push_back({parent + L"\\" + name});
+    } while (FindNextFileW(find, &data));
+    FindClose(find);
+    sortEntries(siblings, SortOrder::Name, false);
+    bool found = false;
+    for (const auto& sibling : siblings) {
+        if (found) {
+            auto files = scan(sibling.path, extensions);
+            if (!files.empty()) return files;
+        }
+        if (samePath(sibling.path, folder)) found = true;
+    }
+    return {};
+}
+
 FileEntry Navigator::entryFor(const std::wstring& path) {
     FileEntry entry{path};
     WIN32_FILE_ATTRIBUTE_DATA data;

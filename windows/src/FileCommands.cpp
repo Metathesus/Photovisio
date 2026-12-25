@@ -24,6 +24,7 @@ void failure(HWND h) {
 struct Prompt {
     vector<wstring> paths;
     Plan result;
+    wstring source;
 };
 INT_PTR CALLBACK dialog(HWND h, UINT m, WPARAM wp, LPARAM lp) {
     auto state = reinterpret_cast<Prompt *>(GetWindowLongPtrW(h, DWLP_USER));
@@ -41,6 +42,11 @@ INT_PTR CALLBACK dialog(HWND h, UINT m, WPARAM wp, LPARAM lp) {
         SetDlgItemTextW(h, IDOK, batch ? tr(L"Renommer", L"Rename") : tr(L"Créer", L"Create"));
         SendDlgItemMessageW(h, 203, EM_SETLIMITTEXT, 220, 0);
         SetDlgItemTextW(h, 203, batch ? L"Photo" : tr(L"Nouveau dossier", L"New folder"));
+        if (!state->source.empty()) {
+            SetWindowTextW(h,tr(L"Renommer le dossier",L"Rename folder"));
+            SetDlgItemTextW(h, IDOK,tr(L"Renommer",L"Rename"));
+            SetDlgItemTextW(h, 203,PathFindFileNameW(state->source.c_str()));
+        }
         SendDlgItemMessageW(h, 203, EM_SETSEL, 0, -1);
         return TRUE;
     }
@@ -54,7 +60,7 @@ INT_PTR CALLBACK dialog(HWND h, UINT m, WPARAM wp, LPARAM lp) {
             if (state->paths.size() > 1)
                 state->result = numbered(state->paths, value);
             else
-                state->result.emplace_back(L"", childPath(state->paths[0], value));
+                state->result.emplace_back(state->source, childPath(state->paths[0], value));
         }
         auto list = GetDlgItem(h, 205);
         SendMessageW(list, WM_SETREDRAW, FALSE, 0);
@@ -310,6 +316,12 @@ bool Undo::run(HWND window, const wstring &directory) {
     }
     *this = {};
     return true;
+}
+Plan folderRename(HWND window,const wstring &dir) {
+    Prompt state{{Navigator::folderOf(dir)}, {}, dir};
+    if (DialogBoxParamW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(201),window,dialog,LPARAM(&state))==IDOK)
+        return state.result;
+    return {};
 }
 wstring newFolder(HWND window, const wstring &dir) {
     auto plan = promptNames(window, {dir});

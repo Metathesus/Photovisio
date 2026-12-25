@@ -2,7 +2,7 @@
 
 Photovisio is a Windows adaptation of [Glance 0.6.34](https://github.com/wards999/Glance/tree/v0.6.34).
 Glance © 2026 wards999, simon and contributors. Photovisio changes © 2026 Metathesus and
-contributors, 19–22 December 2026. The combined program is free software under the
+contributors, 19–25 December 2026. The combined program is free software under the
 GNU General Public License version 3, without warranty. See LICENSE in the repository
 or LICENSE.txt in the local package. Source and build instructions are maintained at
 https://github.com/Metathesus/Photovisio.
@@ -35,7 +35,7 @@ The first copyright line applies to client.h, the second to render.h and render_
 The Windows ZIP includes a custom build of libmpv with FFmpeg. Its SHA-256 is
 `64ef5359a2dae27775caa7f5e590d9d00bf4ca04f966910307fd9797f93ee6a6`.
 See VIDEO-NOTICES.md and licences/ in the ZIP for component terms and credits.
-The [release page](https://github.com/Metathesus/Photovisio/releases/tag/v0.5.1)
+The [release page](https://github.com/Metathesus/Photovisio/releases/tag/v0.7.0)
 provides the application source and the pv1 dependency source archive with build scripts.
 The latter is shared with the 0.3.2 release, which used the same DLL.
 

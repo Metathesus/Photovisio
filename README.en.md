@@ -13,10 +13,10 @@ and network shares, switch to full screen and return to the same selection.
 Video playback uses hardware acceleration when available. The interface follows
 the Windows colour scheme and supports English and French.
 
-**[Download Photovisio 0.5.1 for Windows x64](https://github.com/Metathesus/Photovisio/releases/download/v0.5.1/Photovisio-0.5.1-pv1-win64.zip)** · Portable pre-release
+**[Download Photovisio 0.7.0 for Windows x64](https://github.com/Metathesus/Photovisio/releases/download/v0.7.0/Photovisio-0.7.0-pv1-win64.zip)** · Portable pre-release
 
 Extract the ZIP and run `Photovisio.exe`. Keep the included
-`libmpv-2.dll` next to it for video playback. The [release page](https://github.com/Metathesus/Photovisio/releases/tag/v0.5.1)
+`libmpv-2.dll` next to it for video playback. The [release page](https://github.com/Metathesus/Photovisio/releases/tag/v0.7.0)
 also provides the application source, video engine source and SHA-256 checksums.
 
 | Action | Control |
@@ -25,6 +25,7 @@ also provides the application source, video engine source and SHA-256 checksums.
 | View a file directly | Open the file with Photovisio |
 | Select a thumbnail or row | Single click |
 | Open selection | Double-click or Enter |
+| Copy or move selected files | Right-click → Send to |
 | Send one file to an editor | Right-click → Open with |
 | Show photo metadata | Right-click → EXIF → Basic metadata or Alt+Enter |
 | Switch displays in full screen | Ctrl+M |
@@ -41,7 +42,7 @@ on a network share may be permanent.
 
 ## Formats and editors
 
-Choose **⚙ → Supported formats** to see the extensions recognized on this PC.
+Choose **⚙ → General → Supported formats** to see the extensions recognized on this PC.
 Image support follows the installed Windows decoders. Playback depends on each file’s codec.
 
 | Type | Examples depending on configuration |
@@ -50,7 +51,7 @@ Image support follows the installed Windows decoders. Playback depends on each f
 | Other Windows decoders | WebP, HEIC, AVIF, JPEG XL, RAW (CR3, NEF, ARW, DNG…) |
 | Videos with pv1 | MP4, MOV, MKV, AVI, WebM, M2TS |
 
-Under **⚙ → Manage editors**, add an `.exe`, choose its name and position, and select
+Under **⚙ → Tools → Manage editors**, add an `.exe`, choose its name and position, and select
 photos, videos or both. Right-click a thumbnail, a row or the full-screen view and
 choose **Open with**. The editor receives the original. Press **Ctrl+R** to reload
 an edited photo.
@@ -59,7 +60,7 @@ an edited photo.
 
 Basic metadata is built in. For **Full metadata** and batch commands, install
 [ExifTool](https://exiftool.org/) separately. Set its location and name your
-commands under **⚙ → ExifTool commands**. Select photos or videos, then
+commands under **⚙ → Tools → ExifTool commands**. Select photos or videos, then
 **right-click → EXIF**. Review the arguments before confirming. Test on copies
 because Ctrl+Z cannot undo these changes.
 
@@ -72,7 +73,7 @@ See [build instructions](BUILD.md) for Visual Studio, CMake, pv1 and tests.
 
 Derived from [Glance 0.6.34](https://github.com/wards999/Glance/tree/v0.6.34)
 © 2026 wards999, simon and contributors. Windows changes © 2026 Metathesus and
-contributors, 19–22 December 2026, include the browser, network navigation, media
+contributors, 19–25 December 2026, include the browser, network navigation, media
 controls and artwork. As of 0.4.0, Photovisio’s source tree excludes the Glance PDF reader and updater.
 
 You may use, modify and redistribute Photovisio under the [GNU GPL version 3](LICENSE),

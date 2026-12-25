@@ -3,7 +3,7 @@
 - **Glance © 2026 wards999, simon and contributors** — original image viewer, decoding,
   rendering, video integration and tools. The original authorship and co-author
   trailers are preserved in Git history. [Upstream source and documentation](https://github.com/wards999/Glance/tree/961362e7ff8cc0713328b3a4eeb6c0001af17ad2).
-- **Photovisio © 2026 Metathesus and contributors** — Windows adaptation, 19–22 December
+- **Photovisio © 2026 Metathesus and contributors** — Windows adaptation, 19–25 December
   2026, including the browser, file operations, network features, controls, translations,
   packaging, tests and new visual identity. The project is independent of Glance.
 - **The mpv developers** — ISC-licensed headers, © 2017 and 2018. See

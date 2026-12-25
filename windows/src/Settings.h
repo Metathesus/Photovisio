@@ -19,6 +19,7 @@ struct Settings {
     bool descending = false;
     bool wheelNavigates = true;  // otherwise the wheel zooms (Ctrl+wheel always zooms)
     int slideshowSeconds = 3;
+    bool slideshowNextFolder = false;
 
     // Display
     bool enlargeSmall = true;
@@ -47,6 +48,7 @@ struct Settings {
 
     // Video (needs libmpv-2.dll beside Photovisio.exe)
     bool videoAutoplay = true;    // start playing when you stop on a video
+    bool videoAdvance = true;
     bool videoPreviews = true;    // pictures above the timeline as you hover along it
     int subtitleMode = 0;         // 0 only forced (foreign dialogue), 1 always
     int subtitleLanguage = 0;     // index into Video::languages(); 0 English
