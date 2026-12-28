@@ -1,5 +1,7 @@
 # Compilation · Build
 
+Voir aussi [l’architecture](docs/ARCHITECTURE.md) et les [tests de régression](docs/TESTS.md).
+
 Sous Ubuntu, consultez le [guide Linux](linux/README.md) et exécutez `bash linux/package.sh` à la racine du dépôt après installation des dépendances.
 On Ubuntu, install the dependencies listed in the [Linux guide](linux/README.md) and run `bash linux/package.sh` from the repository root.
 
@@ -13,13 +15,17 @@ and CMake. Run PowerShell from the source directory.
 
 ## Version portable · Portable build
 
+Pour compiler et tester sans remplacer l’installation locale ni le ZIP existant,
+exécutez `.\windows\portable.ps1 -TestsOnly -MediaTests` avec FFmpeg disponible.
+Use `-TestsOnly` to skip packaging and leave `dist` untouched.
+
 ```powershell
 .\windows\portable.ps1 -MediaTests
 ```
 
 Ajoutez FFmpeg au PATH pour générer les médias d’essai, ou omettez `-MediaTests` pour
 les tests de base. Le script compile en Release et installe l’application dans
-`dist/Photovisio`. Le ZIP `dist/Photovisio-<version>-pv1-win64.zip` et son empreinte
+`dist/Photovisio`. Le ZIP `dist/Photovisio-<version>-pv2-win64.zip` et son empreinte
 SHA-256 excluent les préférences, les miniatures et les chemins des éditeurs.
 Le test facultatif `build\Release\photovisio-tests.exe --network` interroge le réseau local.
 
@@ -41,19 +47,20 @@ files. `-DialogTests` requires FFmpeg and an interactive Windows desktop.
 
 ## Moteur vidéo · Video engine
 
-La première compilation récupère le [ZIP de référence pv1](https://github.com/Metathesus/Photovisio/releases/download/v0.3.2/Photovisio-0.3.2-pv1-win64.zip)
+La première compilation récupère le [ZIP de référence pv2](https://github.com/Metathesus/Photovisio/releases/download/v0.8.0/Photovisio-0.8.0-pv2-win64.zip)
 et vérifie son SHA-256. Seuls `libmpv-2.dll`, `VIDEO-NOTICES.md` et `licences/`
-sont extraits dans `runtime/pv1`. Les compilations suivantes réutilisent ces fichiers
-hors ligne. [Le script CMake](windows/video-pv1.cmake) vérifie la DLL et les notices
+sont extraits dans `runtime/pv2`. Les compilations suivantes réutilisent ces fichiers
+hors ligne. [Le script CMake](windows/video-pv2.cmake) vérifie la DLL et les notices
 à chaque compilation. En cas d’erreur d’intégrité, déplacez ce cache puis recompilez.
 Pour reconstruire la DLL, suivez le README de
-[l’archive des sources pv1](https://github.com/Metathesus/Photovisio/releases/download/v0.7.1/Photovisio-pv1-dependencies-source.zip).
-Le moteur est identique à celui de la version 0.3.2.
+[l’archive des sources pv2](https://github.com/Metathesus/Photovisio/releases/download/v0.8.0/Photovisio-pv2-dependencies-source.zip).
+Le profil pv2 conserve les composants multimédias de pv1. Les options de compilation
+réduisent la taille du code et l’éditeur de liens élimine les sections inutilisées.
 
-The first build downloads and verifies the pinned 0.3.2 portable archive, extracting
-only the pv1 video DLL and its notices. Further builds verify and reuse `runtime/pv1`
+The first build downloads and verifies the pinned 0.8.0 portable archive, extracting
+only the pv2 video DLL and its notices. Further builds verify and reuse `runtime/pv2`
 offline, including after clearing `build`. To rebuild the engine, see the README in
-[the matching pv1 sources](https://github.com/Metathesus/Photovisio/releases/download/v0.7.1/Photovisio-pv1-dependencies-source.zip).
+[the matching pv2 sources](https://github.com/Metathesus/Photovisio/releases/download/v0.8.0/Photovisio-pv2-dependencies-source.zip).
 A rebuild may have a different digest. Test it separately from the pinned cache.
 
 ## CMake
@@ -62,7 +69,7 @@ Dans un terminal développeur / In a developer shell
 
 ```powershell
 cmake -S windows -B build -A x64
-cmake --build build --config Release --target Photovisio photovisio-tests --parallel 4
+cmake --build build --config Release --target Photovisio photovisio-tests photovisio-rules --parallel 4
 ctest --test-dir build -C Release --output-on-failure
 ```
 
@@ -77,6 +84,6 @@ For an offline image-only build, configure a fresh directory with `-DPHOTOVISIO_
 ```
 
 Depuis un dépôt Git, cette commande contrôle et exporte uniquement le commit courant.
-Pour une publication Windows, joignez également le ZIP des sources pv1 et les empreintes.
+Pour une publication Windows, joignez également le ZIP des sources pv2 et les empreintes.
 From a Git checkout this exports the committed application sources. Include the separate
-pv1 source archive and checksums with each Windows release.
+pv2 source archive and checksums with each Windows release.

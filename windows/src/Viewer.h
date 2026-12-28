@@ -78,6 +78,7 @@ private:
     LRESULT handle(UINT message, WPARAM wParam, LPARAM lParam);
 
     // Graphics
+    static ComPtr<ID3D11Device> createDevice();
     bool initGraphics();
     /// Until the GPU is ready (about 200 ms after launch, mostly loading the driver), the first
     /// image is painted with GDI so it appears as soon as it's decoded.

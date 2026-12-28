@@ -3,6 +3,7 @@
 #include "Video.h"
 #include "Ui.h"
 #include "MediaBar.h"
+#include "../../common/MediaRules.h"
 
 #include "Navigator.h"
 
@@ -188,9 +189,11 @@ bool available() {
 }
 
 const std::vector<std::wstring>& extensions() {
-    static const std::vector<std::wstring> list = {L"mp4", L"m4v", L"mov", L"mkv", L"webm", L"avi", L"wmv", L"flv",
-                                                   L"mpg", L"mpeg", L"m2ts", L"mts", L"ts", L"3gp", L"ogv", L"vob",
-                                                   L"asf", L"f4v", L"rm", L"rmvb", L"divx"};
+    static const auto list = [] {
+        std::vector<std::wstring> result;
+        for (auto type : pv::videoTypes) result.emplace_back(type.suffix.begin(), type.suffix.end());
+        return result;
+    }();
     return list;
 }
 

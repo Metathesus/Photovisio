@@ -19,7 +19,8 @@ target_link_libraries(photovisio-core PUBLIC
 
 # The viewer: a GUI app with no runtime to install.
 add_executable(Photovisio WIN32
-    src/main.cpp src/Viewer.cpp src/Browser.cpp src/Adjustments.cpp
+    src/main.cpp src/Browser.cpp src/Adjustments.cpp
+    src/Viewer.cpp src/ViewerEditing.cpp src/ViewerNavigation.cpp src/ViewerGraphics.cpp
     src/AdjustmentsDialog.cpp photovisio.rc)
 target_link_libraries(Photovisio PRIVATE photovisio-core d3d11 dxgi dxguid)
 
@@ -32,11 +33,11 @@ add_custom_target(photovisio-notices
 add_dependencies(Photovisio photovisio-notices)
 
 # Pin the same video engine for direct CMake builds, tests and portable packages.
-option(PHOTOVISIO_VIDEO "Stage the verified pv1 runtime (download on first use)" ON)
+option(PHOTOVISIO_VIDEO "Stage the verified pv2 runtime (download on first use)" ON)
 if(PHOTOVISIO_VIDEO)
     add_custom_target(photovisio-video
         COMMAND "${CMAKE_COMMAND}" "-DOUTPUT_DIR=$<TARGET_FILE_DIR:Photovisio>"
-            -P "${CMAKE_CURRENT_SOURCE_DIR}/video-pv1.cmake"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/video-pv2.cmake"
         VERBATIM)
     add_dependencies(Photovisio photovisio-video)
 endif()
@@ -47,13 +48,16 @@ target_link_libraries(photovisio-bench PRIVATE photovisio-core)
 add_executable(make-test-images tools/make_test_images.cpp)
 target_link_libraries(make-test-images PRIVATE windowscodecs ole32 oleaut32 uuid)
 
-add_executable(photovisio-tests tests/photovisio_test.cpp tests/editing_test.cpp tests/dialogs_test.cpp photovisio.rc)
+add_executable(photovisio-tests tests/photovisio_test.cpp tests/editing_test.cpp tests/dialogs_test.cpp
+    tests/video_test.cpp photovisio.rc)
 target_link_libraries(photovisio-tests PRIVATE photovisio-core)
 if(PHOTOVISIO_VIDEO)
     add_dependencies(photovisio-tests photovisio-video)
 endif()
 enable_testing()
 add_test(NAME photovisio COMMAND photovisio-tests)
+add_executable(photovisio-rules ../common/RulesTest.cpp)
+add_test(NAME shared-rules COMMAND photovisio-rules)
 
 foreach(target Photovisio photovisio-core photovisio-bench make-test-images photovisio-tests)
     target_include_directories(${target} PRIVATE src)

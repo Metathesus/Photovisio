@@ -14,15 +14,15 @@ Le lecteur vidéo utilise l’accélération matérielle quand elle est disponib
 La version Windows suit le thème du système et propose le français et l’anglais.
 La préversion Linux utilise Qt 6 et une interface sombre en français.
 
-**[Télécharger Photovisio 0.7.1 pour Ubuntu amd64](https://github.com/Metathesus/Photovisio/releases/download/v0.7.1/Photovisio-Linux-0.7.1-amd64.deb)** · [Guide Linux](linux/README.md)
+**[Télécharger Photovisio 0.8.0 pour Ubuntu amd64](https://github.com/Metathesus/Photovisio/releases/download/v0.8.0/Photovisio-Linux-0.8.0-amd64.deb)** · [Guide Linux](linux/README.md)
 
-Depuis le dossier de téléchargement, exécutez `sudo apt install ./Photovisio-Linux-0.7.1-amd64.deb`.
+Depuis le dossier de téléchargement, exécutez `sudo apt install ./Photovisio-Linux-0.8.0-amd64.deb`.
 
-**[Télécharger Photovisio 0.7.1 pour Windows x64](https://github.com/Metathesus/Photovisio/releases/download/v0.7.1/Photovisio-0.7.1-pv1-win64.zip)** · Préversion portable
+**[Télécharger Photovisio 0.8.0 pour Windows x64](https://github.com/Metathesus/Photovisio/releases/download/v0.8.0/Photovisio-0.8.0-pv2-win64.zip)** · Préversion portable
 
 Décompressez le ZIP et lancez `Photovisio.exe`.
 Gardez `libmpv-2.dll` à côté de l’exécutable pour lire les vidéos. Le ZIP contient
-le moteur vidéo. La [page de la version](https://github.com/Metathesus/Photovisio/releases/tag/v0.7.1)
+le moteur vidéo. La [page de la version](https://github.com/Metathesus/Photovisio/releases/tag/v0.8.0)
 regroupe aussi les sources de Photovisio, celles du moteur vidéo et les empreintes SHA-256.
 
 ## Prise en main sous Windows
@@ -64,7 +64,7 @@ installés et du contenu de chaque fichier.
 | --- | --- |
 | Images | JPEG, PNG, GIF animé, BMP, TIFF, ICO |
 | Autres décodeurs Windows | WebP, HEIC, AVIF, JPEG XL, RAW (CR3, NEF, ARW, DNG…) |
-| Vidéos avec le moteur pv1 | MP4, MOV, MKV, AVI, WebM, M2TS |
+| Vidéos avec le moteur pv2 | MP4, MOV, MKV, AVI, WebM, M2TS |
 
 Dans **⚙ → Outils → Gérer les éditeurs**, ajoutez une application `.exe`, choisissez son nom,
 son ordre et les médias concernés. Faites un clic droit sur une vignette, une ligne
@@ -93,7 +93,7 @@ téléchargement de DLL, la vidéo en option, les tests et l’export des source
 
 Photovisio adapte [Glance 0.6.34](https://github.com/wards999/Glance/tree/v0.6.34)
 © 2026 wards999, simon et contributeurs. Modifications Windows © 2026 Metathesus et
-contributeurs, du 19 au 25 décembre 2026. L’explorateur, la navigation réseau, les
+contributeurs, du 19 au 28 décembre 2026. L’explorateur, la navigation réseau, les
 commandes multimédias et l’identité visuelle ont changé. Depuis la version 0.4.0,
 les sources de Photovisio excluent le lecteur PDF et le module de mise à jour de Glance.
 

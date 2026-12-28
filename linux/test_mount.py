@@ -23,6 +23,8 @@ assert sp.check_output([smb.RCLONE, "listremotes", *cfg], pass_fds=(fd,)).strip(
 assert b"smb" in sp.check_output([smb.RCLONE, "help", "backends"])
 os.close(fd)
 print("OK SMB parser and in-memory configuration", flush=True)
+if sys.argv[2:] == ["--config-only"]:
+    sys.exit(0)
 
 # Replace the SMB backend with a local directory, keeping the real mount command.
 with tempfile.TemporaryDirectory() as source:

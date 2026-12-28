@@ -1,4 +1,5 @@
 #include "Ui.h"
+#include "../../common/Slideshow.h"
 #include "Language.h"
 #include <algorithm>
 #include <list>
@@ -90,7 +91,7 @@ INT_PTR CALLBACK timeProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
         if (LOWORD(wp) == IDCANCEL) EndDialog(h, 0);
         if (LOWORD(wp) == IDOK) {
             auto n = GetDlgItemInt(h, 402, nullptr, FALSE);
-            if (n >= 1 && n <= 300)
+            if (n >= pv::minSeconds && n <= pv::maxSeconds)
                 EndDialog(h, n);
             else {
                 MessageBeep(MB_ICONWARNING);

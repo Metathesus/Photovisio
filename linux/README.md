@@ -1,14 +1,14 @@
-# Photovisio Linux 0.7.1
+# Photovisio Linux 0.8.0
 
 Préversion en français pour Ubuntu amd64, basé sur Qt 6 Widgets et libmpv.
 Le rendu vidéo utilise OpenGL dans la fenêtre de visionnage, sous Wayland ou X11.
 
 ## Installation et mise à jour
 
-Depuis le dossier du paquet, exécuter `sudo apt install ./Photovisio-Linux-0.7.1-amd64.deb`.
+Depuis le dossier du paquet, exécuter `sudo apt install ./Photovisio-Linux-0.8.0-amd64.deb`.
 Lancer Photovisio depuis le menu ou avec `photovisio [fichier-ou-dossier]`.
 
-Le paquet 0.7.1 cible Ubuntu 26.04 amd64. APT installe notamment FUSE 3,
+Le paquet 0.8.0 cible Ubuntu 26.04 amd64. APT installe notamment FUSE 3,
 Python 3 et rclone avec le module SMB (version 1.60 minimum).
 
 ## Réseau
@@ -158,14 +158,17 @@ l’effet du réseau, comparer le même passage depuis le partage et une copie l
 ## Compilation sous Ubuntu depuis la racine des sources
 
 ```sh
-sudo apt install g++ make cmake qt6-base-dev libqt6opengl6-dev libgl-dev qt6-qpa-plugins libimage-exiftool-perl libmpv-dev
+sudo apt install g++ make cmake python3 qt6-base-dev libqt6opengl6-dev libgl-dev qt6-qpa-plugins libimage-exiftool-perl libmpv-dev
 bash linux/package.sh
+ctest --test-dir build/linux --output-on-failure --no-tests=error
+(cd dist && sha256sum -c Photovisio-Linux-0.8.0-amd64.sha256)
 ```
 
-Le paquet et les sources sont produits dans dist/. Pour éviter l’installation
-des dépendances de développement de mpv, on peut aussi extraire le paquet
-libmpv-dev sous build/mpv-dev/ et installer uniquement libmpv1 ou libmpv2
-pour l’exécution.
+Le paquet, les sources et leurs empreintes sont produits dans `dist/`.
+Dans le dépôt et l’archive source, CMake peut utiliser les en-têtes de `Sources/CMpv/include`
+si ceux du système sont absents. Cela évite d’extraire des liens symboliques Linux
+dans un dossier partagé avec Windows. La lecture vidéo utilise la bibliothèque système
+libmpv1 ou libmpv2.
 
 ## Test graphique ciblé
 

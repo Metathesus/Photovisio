@@ -1,4 +1,5 @@
 #include "Settings.h"
+#include "../../common/Slideshow.h"
 
 #include <shlobj.h>
 
@@ -86,7 +87,7 @@ Settings Settings::load() {
     s.sortOrder = static_cast<SortOrder>(std::clamp(number(L"SortOrder", 0), 0, 4));
     s.descending = flag(L"Descending", s.descending);
     s.wheelNavigates = flag(L"WheelNavigates", s.wheelNavigates);
-    s.slideshowSeconds = std::clamp(number(L"SlideshowSeconds", s.slideshowSeconds), 1, 300);
+    s.slideshowSeconds = pv::slideSeconds(number(L"SlideshowSeconds", s.slideshowSeconds));
     s.slideshowNextFolder = flag(L"SlideshowNextFolder", false);
     s.enlargeSmall = flag(L"EnlargeSmall", s.enlargeSmall);
     s.background = static_cast<COLORREF>(number(L"Background", static_cast<int>(s.background)));

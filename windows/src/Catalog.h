@@ -1,10 +1,12 @@
 #pragma once
 #include "Thumbnails.h"
+#include "../../common/MediaRules.h"
+#include "../../common/Duplicates.h"
 #include <map>
 #include <string>
 
 namespace Catalog {
-enum class Filter { Media, Photos, Videos, All };
+using Filter = pv::Filter;
 struct Details {
     unsigned width = 0, height = 0;
     int seconds = 0;
@@ -13,10 +15,7 @@ struct Details {
     std::wstring duration() const;
 };
 using Info = std::map<std::wstring, Details>;
-struct Matches {
-    std::map<std::wstring, int> group;
-    int skipped = 0, groups = 0;
-};
+using Matches = pv::Matches<std::wstring>;
 Details inspect(const Entry &item);
 std::wstring date(unsigned long long ticks);
 std::wstring size(unsigned long long bytes);

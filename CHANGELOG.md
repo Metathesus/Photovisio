@@ -1,5 +1,13 @@
 # Historique · Changelog
 
+## [0.8.0 · Windows et Linux · Préversion / Pre-release](https://github.com/Metathesus/Photovisio/releases/tag/v0.8.0)
+
+- Windows embarque le moteur vidéo pv2. La DLL passe de 40,62 à 28,77 Mo (−29,2 %), avec les mêmes décodeurs et la prise en charge des sous-titres.
+- L’explorateur et la visionneuse Windows sont répartis en modules. Les deux plateformes partagent les filtres, les règles de diaporama et des tests de non-régression.
+- Une annulation pendant la dernière comparaison de doublons écarte aussi les résultats partiels. Les tests de médias isolent les miniatures et nettoient leurs fichiers temporaires.
+- Windows now ships pv2, a 29.2% smaller video DLL with the same decoder selection and subtitle support. The Windows browser and viewer have been split into modules. Windows and Linux share filtering, slideshow rules and regression tests.
+- Cancelling a duplicate search during the final comparison now discards partial results. The media tests isolate thumbnails and clean up temporary files.
+
 ## [0.7.1 · Windows et Linux · Préversion / Pre-release](https://github.com/Metathesus/Photovisio/releases/tag/v0.7.1)
 
 - Première préversion Linux publique pour Ubuntu amd64, en français. Explorateur Qt 6, favoris, partages SMB, lecture vidéo intégrée, diaporama et outils photo.

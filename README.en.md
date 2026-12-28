@@ -14,14 +14,14 @@ Video playback uses hardware acceleration when available. The interface follows
 the Windows colour scheme and supports English and French on Windows.
 The native Qt 6 Linux preview currently has a French interface.
 
-**[Download Photovisio 0.7.1 for Ubuntu amd64](https://github.com/Metathesus/Photovisio/releases/download/v0.7.1/Photovisio-Linux-0.7.1-amd64.deb)** · [Linux guide in French](linux/README.md)
+**[Download Photovisio 0.8.0 for Ubuntu amd64](https://github.com/Metathesus/Photovisio/releases/download/v0.8.0/Photovisio-Linux-0.8.0-amd64.deb)** · [Linux guide in French](linux/README.md)
 
-From your download folder, run `sudo apt install ./Photovisio-Linux-0.7.1-amd64.deb`.
+From your download folder, run `sudo apt install ./Photovisio-Linux-0.8.0-amd64.deb`.
 
-**[Download Photovisio 0.7.1 for Windows x64](https://github.com/Metathesus/Photovisio/releases/download/v0.7.1/Photovisio-0.7.1-pv1-win64.zip)** · Portable pre-release
+**[Download Photovisio 0.8.0 for Windows x64](https://github.com/Metathesus/Photovisio/releases/download/v0.8.0/Photovisio-0.8.0-pv2-win64.zip)** · Portable pre-release
 
 Extract the ZIP and run `Photovisio.exe`. Keep the included
-`libmpv-2.dll` next to it for video playback. The [release page](https://github.com/Metathesus/Photovisio/releases/tag/v0.7.1)
+`libmpv-2.dll` next to it for video playback. The [release page](https://github.com/Metathesus/Photovisio/releases/tag/v0.8.0)
 also provides the application source, video engine source and SHA-256 checksums.
 
 ## Windows controls
@@ -59,7 +59,7 @@ Image support follows the installed Windows decoders. Playback depends on each f
 | --- | --- |
 | Images | JPEG, PNG, animated GIF, BMP, TIFF, ICO |
 | Other Windows decoders | WebP, HEIC, AVIF, JPEG XL, RAW (CR3, NEF, ARW, DNG…) |
-| Videos with pv1 | MP4, MOV, MKV, AVI, WebM, M2TS |
+| Videos with pv2 | MP4, MOV, MKV, AVI, WebM, M2TS |
 
 Under **⚙ → Tools → Manage editors**, add an `.exe`, choose its name and position, and select
 photos, videos or both. Right-click a thumbnail, a row or the full-screen view and
@@ -77,13 +77,13 @@ because Ctrl+Z cannot undo these changes.
 Preferences are stored in `%APPDATA%\Photovisio`. First launch imports legacy INI
 files without overwriting an existing profile.
 
-See [build instructions](BUILD.md) for Visual Studio, CMake, pv1 and tests.
+See [build instructions](BUILD.md) for Visual Studio, CMake, pv2 and tests.
 
 ## Credits and licence
 
 Derived from [Glance 0.6.34](https://github.com/wards999/Glance/tree/v0.6.34)
 © 2026 wards999, simon and contributors. Windows changes © 2026 Metathesus and
-contributors, 19–25 December 2026, include the browser, network navigation, media
+contributors, 19–28 December 2026, include the browser, network navigation, media
 controls and artwork. As of 0.4.0, Photovisio’s source tree excludes the Glance PDF reader and updater.
 
 You may use, modify and redistribute Photovisio under the [GNU GPL version 3](LICENSE),

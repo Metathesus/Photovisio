@@ -224,7 +224,7 @@
             w->setMouseTracking(true);
             w->installEventFilter(this);
         }
-        interval=qBound(1,settings.value("interval",4).toInt(),300);
+        interval=pv::slideSeconds(settings.value("interval",4).toInt());
         slideTimer.setSingleShot(true);
         hideTimer.setSingleShot(true);
         hideTimer.setInterval(650);

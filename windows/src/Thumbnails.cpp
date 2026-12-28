@@ -69,12 +69,11 @@ struct Header {
     int width, height, seconds;
     DWORD length;
 };
-bool cache(Tile &tile, const FileEntry &f, bool write) {
+bool cache(Tile &tile, const FileEntry &f, bool write, const wstring &root) {
     uint64_t key = 14695981039346656037ull;
     for (auto c : f.path)
         key = (key ^ c) * 1099511628211ull;
     key = ((key ^ f.modified) * 1099511628211ull) ^ f.size;
-    static const auto root = cacheFolder(L"Cache");
     if (root.empty())
         return false;
     if (write)
@@ -151,17 +150,22 @@ bool decodeTile(Tile &tile, const Entry &item) {
 } // namespace
 
 Preview thumbnails(const Entry &item, const function<bool()> &cancelled) {
+    static const auto root = cacheFolder(L"Cache");
+    return thumbnails(item, cancelled, root);
+}
+
+Preview thumbnails(const Entry &item, const function<bool()> &cancelled, const wstring &cacheRoot) {
     Preview result;
     DWORD error;
     auto draw = [&](const Entry &file) {
         if (cancelled())
             return;
         Tile tile;
-        if (!cache(tile, file.file, false)) {
+        if (!cache(tile, file.file, false, cacheRoot)) {
             tile = {};
             if (!decodeTile(tile, file))
                 return;
-            cache(tile, file.file, true);
+            cache(tile, file.file, true, cacheRoot);
         }
         result.push_back(move(tile));
     };

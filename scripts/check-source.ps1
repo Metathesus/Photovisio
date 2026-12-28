@@ -5,7 +5,7 @@ try {
     $files = @(git ls-tree -r --name-only HEAD)
     if ($LASTEXITCODE -or !$files.Count) { throw 'Cannot inspect git tree' }
     $excluded = $files | Where-Object {
-        $_ -match '^(runtime/)|(^|/)(build|dist|cache|__pycache__|\.vs)/|(^|/)\.env($|\.)|\.(exe|dll|ini|log|dmp|pdb|pyc|zip|7z|pem|pfx|key)$'
+        $_ -match '^(runtime/)|(^|/)(build|dist|cache|__pycache__|\.vs)/|(^|/)(AGENTS\.local\.md$|\.env($|\.))|\.(exe|dll|ini|log|dmp|pdb|pyc|zip|7z|pem|pfx|key)$'
     }
     if ($excluded) { throw "Files outside source scope: $excluded" }
     $upstream = @{
@@ -20,7 +20,9 @@ try {
         }
     }
     foreach ($file in 'AUTHORS.md','THIRD-PARTY-NOTICES.md','docs/LICENCES.md','windows/src/About.h',
-                      'windows/README.txt','README.md','README.en.md','windows/portable.ps1','windows/CMakeLists.txt','windows/video-pv1.cmake') {
+                      'windows/README.txt','README.md','README.en.md','windows/portable.ps1','windows/CMakeLists.txt','windows/video-pv2.cmake',
+                      'common/MediaRules.h','common/Slideshow.h','common/Duplicates.h','common/RulesTest.cpp',
+                      'linux/CMakeLists.txt','linux/main.cpp','linux/package.sh','linux/test_catalog.cpp','linux/test_smb.py') {
         if ($file -notin $files) { throw "Missing $file" }
     }
     Write-Output "Checked $($files.Count) tracked files, GPLv3 and three ISC headers."

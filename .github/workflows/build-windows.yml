@@ -20,9 +20,21 @@ jobs:
       - name: Check source inventory and licences
         shell: pwsh
         run: ./scripts/check-source.ps1
-      - name: Configure
-        run: cmake -S windows -B build -A x64
-      - name: Compile
-        run: cmake --build build --config Release --target Photovisio photovisio-tests --parallel 4
-      - name: Test with verified pv1 runtime
-        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Install media test tools
+        run: choco install ffmpeg exiftool -y --no-progress
+      - name: Build, test transfers, duplicates and ExifTool, verify portable ZIP
+        run: ./windows/portable.ps1 -ExifTests
+      - name: Check basic tests without fixtures
+        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
+      - name: Verify SHA-256 and test cleanup
+        shell: pwsh
+        run: |
+          $zip = @(Get-ChildItem dist -Filter '*-pv2-win64.zip')
+          if ($zip.Count -ne 1) { throw 'Expected one portable ZIP' }
+          $hash = (Get-FileHash -LiteralPath $zip[0].FullName -Algorithm SHA256).Hash
+          if ((Get-Content -LiteralPath "$($zip[0].FullName).sha256") -ne "$hash  $($zip[0].Name)") {
+            throw 'Invalid ZIP checksum'
+          }
+          if (Get-ChildItem build -Directory | Where-Object Name -Match '^(test|Transfers|fixture)-') {
+            throw 'Test files left in build'
+          }

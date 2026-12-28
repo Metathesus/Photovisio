@@ -72,9 +72,9 @@ wstring size(unsigned long long bytes) {
 vector<Entry> filter(const vector<Entry> &source, Filter type, const wstring &query) {
     vector<Entry> result;
     for (const auto &e : source) {
-        if (!e.folder && type != Filter::All &&
-            (e.other || (type == Filter::Photos && e.video) || (type == Filter::Videos && !e.video)))
-            continue;
+        auto kind = e.folder ? pv::Kind::Folder : e.other ? pv::Kind::Other :
+                    e.video ? pv::Kind::Video : pv::Kind::Photo;
+        if (!pv::visible(kind, type)) continue;
         if (!query.empty() && !StrStrIW(PathFindFileNameW(e.file.path.c_str()), query.c_str()))
             continue;
         result.push_back(e);
@@ -118,61 +118,26 @@ struct Reader {
                ((uint64_t(time.dwHighDateTime) << 32) | time.dwLowDateTime) == f.modified;
     }
 };
-int compareFiles(const FileEntry &a, const FileEntry &b, const function<bool()> &stop) {
+pv::Comparison compareFiles(const FileEntry &a, const FileEntry &b, const function<bool()> &stop) {
     Reader first(a), second(b);
     if (!first.matches(a) || !second.matches(b))
-        return -1;
+        return pv::Comparison::Unreadable;
     array<BYTE, 65536> x, y;
     for (uint64_t left = a.size; left;) {
         if (stop())
-            return -1;
+            return pv::Comparison::Unreadable;
         DWORD n = DWORD(min<uint64_t>(x.size(), left)), nx = 0, ny = 0;
         if (!ReadFile(first.handle, x.data(), n, &nx, nullptr) ||
             !ReadFile(second.handle, y.data(), n, &ny, nullptr) || nx != n || ny != n)
-            return -1;
+            return pv::Comparison::Unreadable;
         if (memcmp(x.data(), y.data(), n))
-            return 0;
+            return pv::Comparison::Different;
         left -= n;
     }
-    return 1;
+    return pv::Comparison::Equal;
 }
 } // namespace
 Matches duplicates(const vector<Entry> &entries, const function<bool()> &stop) {
-    Matches result;
-    map<uint64_t, vector<const FileEntry *>> sizes;
-    for (auto &e : entries)
-        if (!e.folder)
-            sizes[e.file.size].push_back(&e.file);
-    for (auto &[bytes, list] : sizes) {
-        if (list.size() < 2)
-            continue;
-        vector<const FileEntry *> unique;
-        for (auto f : list) {
-            if (stop())
-                return {};
-            bool found = false, failed = false;
-            for (auto candidate : unique) {
-                int equal = compareFiles(*f, *candidate, stop);
-                if (equal < 0) {
-                    failed = true;
-                    continue;
-                }
-                if (!equal)
-                    continue;
-                int &g = result.group[candidate->path];
-                if (!g)
-                    g = ++result.groups;
-                result.group[f->path] = g;
-                found = true;
-                break;
-            }
-            if (!found) {
-                unique.push_back(f);
-                if (failed)
-                    ++result.skipped;
-            }
-        }
-    }
-    return result;
+    return pv::duplicates(entries, compareFiles, stop);
 }
 } // namespace Catalog

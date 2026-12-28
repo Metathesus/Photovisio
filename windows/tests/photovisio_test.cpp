@@ -16,14 +16,18 @@
 #include <ole2.h>
 #include <shlwapi.h>
 #include <cstdio>
+#include <fstream>
 #include <objbase.h>
 #include <algorithm>
 using namespace std;
 
 int orientationFailures();
 bool checkDialogs(const wstring& directory);
+bool checkVideoTracks(const wstring& path);
 
 int wmain(int argc, wchar_t **argv) {
+    if (argc == 3 && wstring(argv[1]) == L"--tracks")
+        return checkVideoTracks(argv[2]) ? 0 : 1;
     // Explicit, read-only integration check. Never initiated by the regular test suite.
     if (argc == 2 && wstring(argv[1]) == L"--network") {
         CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -142,6 +146,10 @@ int wmain(int argc, wchar_t **argv) {
           "natural order, no wrap");
     if (argc > 1) {
         OleInitialize(nullptr);
+        auto dir = childPath(Navigator::folderOf(argv[1]), L"Transfers-" + to_wstring(GetTickCount64()));
+        if (!CreateDirectoryW(dir.c_str(), nullptr))
+            return 1;
+        const auto cacheRoot = childPath(dir, L"Cache");
         const auto extensions = MediaTools::imageExtensions();
         check(is_sorted(extensions.begin(), extensions.end()) &&
                   adjacent_find(extensions.begin(), extensions.end()) == extensions.end() &&
@@ -155,8 +163,8 @@ int wmain(int argc, wchar_t **argv) {
         check(!error && list.size() == 4, "one album, three media, no PDF");
         bool album = false, photo = false, png = false, video = false;
         for (auto &e : list) {
-            auto result = thumbnails(e, cancel);
-            auto cache = thumbnails(e, cancel);
+            auto result = thumbnails(e, cancel, cacheRoot);
+            auto cache = thumbnails(e, cancel, cacheRoot);
             check(!result.empty() && result.size() == cache.size() && cache[0].bgra == result[0].bgra,
                   "preview and cache");
             if (result.empty())
@@ -170,7 +178,7 @@ int wmain(int argc, wchar_t **argv) {
                 photo = t.width > t.height;
             else if (Navigator::extensionOf(e.file.path) == L"png")
                 png = t.height > t.width;
-            check(thumbnails(e, [] { return true; }).empty(), "cancelled job");
+            check(thumbnails(e, [] { return true; }, cacheRoot).empty(), "cancelled job");
         }
         check(album && photo && png && video, "mosaic, aspect ratios, mpv duration");
         auto full = listFolder(argv[1], false, error, cancel, 0, true);
@@ -189,9 +197,6 @@ int wmain(int argc, wchar_t **argv) {
                       large.height == 720 && large.seconds == 4,
                   "original image and video dimensions, duration, resolution sort");
         }
-        auto dir = childPath(Navigator::folderOf(argv[1]), L"Transfers-" + to_wstring(GetTickCount64()));
-        if (!CreateDirectoryW(dir.c_str(), nullptr))
-            return 1;
         const auto day1 = childPath(dir,L"Jour 1"), day2 = childPath(dir,L"Jour 2");
         const auto day3 = childPath(dir,L"Jour 3"), day10 = childPath(dir,L"Jour 10");
         for (auto &day : {day1,day2,day3,day10}) CreateDirectoryW(day.c_str(),nullptr);
@@ -304,6 +309,21 @@ int wmain(int argc, wchar_t **argv) {
         check(groups.groups == 1 && groups.group.size() == 2 && groups.group[src] == groups.group[dupe],
               "identical contents");
         check(Catalog::duplicates(files, [] { return true; }).groups == 0, "cancel duplicate search");
+        // Same length, different last byte beyond the first 64 KiB block.
+        auto pairDir = childPath(dir, L"Pair");
+        if (!CreateDirectoryW(pairDir.c_str(), nullptr)) return 1;
+        for (auto name : {L"a.jpg", L"b.jpg"}) {
+            ofstream output(childPath(pairDir, name).c_str(), ios::binary);
+            output << string(65536, 'x') << char(name[0]);
+            output.close();
+            if (!output) return 1;
+        }
+        auto pairFiles = listFolder(pairDir, false, error, cancel);
+        auto different = Catalog::duplicates(pairFiles, cancel);
+        check(pairFiles.size() == 2 && !different.groups && !different.skipped, "same size, different contents");
+        check(DeleteFileW(childPath(pairDir, L"b.jpg").c_str()) != 0, "remove temporary file after listing");
+        auto missing = Catalog::duplicates(pairFiles, cancel);
+        check(!missing.groups && missing.skipped == 1, "missing duplicate candidate is skipped");
         Files::Undo undo;
         ComPtr<IShellItem> pasteItem;
         ComPtr<IDataObject> pasteData;

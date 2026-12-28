@@ -1,24 +1,25 @@
-# Photovisio 0.7.1 · Paquets du 25 décembre 2026
+# Photovisio 0.8.0 · Paquets du 28 décembre 2026
 
-## Préversion Linux 0.7.1
+## Préversion Linux 0.8.0
 
-Le [paquet pour Ubuntu amd64](https://github.com/Metathesus/Photovisio/releases/download/v0.7.1/Photovisio-Linux-0.7.1-amd64.deb)
-est accompagné des [sources Linux et du script de construction](https://github.com/Metathesus/Photovisio/releases/download/v0.7.1/Photovisio-Linux-0.7.1-source.tar.gz).
+Le [paquet pour Ubuntu amd64](https://github.com/Metathesus/Photovisio/releases/download/v0.8.0/Photovisio-Linux-0.8.0-amd64.deb)
+est accompagné des [sources Linux et du script de construction](https://github.com/Metathesus/Photovisio/releases/download/v0.8.0/Photovisio-Linux-0.8.0-source.tar.gz).
 Les bibliothèques et outils système sont installés séparément par APT.
 
-## Préversion Windows 0.7.1 pv1
+## Préversion Windows 0.8.0 pv2
 
-La [préversion](https://github.com/Metathesus/Photovisio/releases/tag/v0.7.1) accompagne
-le [code de Photovisio](https://github.com/Metathesus/Photovisio/releases/download/v0.7.1/Photovisio-0.7.1-source.zip)
-d’une [archive des sources du moteur vidéo](https://github.com/Metathesus/Photovisio/releases/download/v0.7.1/Photovisio-pv1-dependencies-source.zip).
-Le moteur et ses sources sont identiques à ceux de la version 0.3.2 pv1. Cette archive contient 19 archives, leurs empreintes, les licences et les scripts de compilation.
+La [préversion](https://github.com/Metathesus/Photovisio/releases/tag/v0.8.0) accompagne
+le [code de Photovisio](https://github.com/Metathesus/Photovisio/releases/download/v0.8.0/Photovisio-0.8.0-source.zip)
+d’une [archive des sources du moteur vidéo](https://github.com/Metathesus/Photovisio/releases/download/v0.8.0/Photovisio-pv2-dependencies-source.zip).
+Le moteur pv2 reprend les 19 archives amont de pv1. Le paquet contient aussi leurs empreintes,
+les licences et les scripts de compilation avec les options d’optimisation de pv2.
 Le ZIP Windows inclut les notices dans `VIDEO-NOTICES.md` et `licences/`.
-La DLL pv1 a pour SHA-256 `64ef5359a2dae27775caa7f5e590d9d00bf4ca04f966910307fd9797f93ee6a6`.
+La DLL pv2 a pour SHA-256 `371d5aa7aac9b2e13df623f8e30c1cd1ed42f3dd62992b2cea4299fb04623c78`.
 Le contrôle des conditions du runtime statique MSVC de l’exécutable reste ouvert.
 
-**English summary.** The pv1 release provides the application and video engine sources
+**English summary.** The pv2 release provides the application and video engine sources
 separately. The binary package includes the video notices. The historical Glance
-library discussed below has been replaced by pv1 in all standard builds. The review of
+library discussed below has been replaced by pv2 in all standard builds. The review of
 the executable’s statically linked MSVC runtime remains open.
 
 ## Périmètre et preuves
@@ -26,7 +27,7 @@ the executable’s statically linked MSVC runtime remains open.
 | Élément | Vérifications |
 | --- | --- |
 | [Glance 0.6.34](https://github.com/wards999/Glance/tree/961362e7ff8cc0713328b3a4eeb6c0001af17ad2) | Licence GNU GPL v3 conservée intégralement dans [LICENSE](../LICENSE). Auteurs, historique et mentions d’origine conservés. |
-| Photovisio | Adaptation Windows du 19 au 25 décembre 2026 sous la même GPL v3. Modifications décrites dans les deux README et [CHANGELOG](../CHANGELOG.md). Accès aux mentions, licence et absence de garantie dans les deux menus « À propos ». |
+| Photovisio | Adaptation Windows du 19 au 28 décembre 2026 sous la même GPL v3. Modifications décrites dans les deux README et [CHANGELOG](../CHANGELOG.md). Accès aux mentions, licence et absence de garantie dans les deux menus « À propos ». |
 | En-têtes mpv | Les trois fichiers de [l’API](../Sources/CMpv/include/mpv/) conservent leurs notices ISC de 2017 et 2018. Comparaison avec le paquet de développement sans différence de contenu hors fins de ligne. Notices reproduites dans [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md). |
 | Visuels | Origine et conditions dans [AUTHORS.md](../AUTHORS.md). PNG source et script de génération ICO inclus. Les anciens visuels de Glance restent disponibles dans l’historique Git. |
 | PDFium et bibliothèques macOS | Les mentions d’origine sont conservées à titre historique. Le code PDF et le projet macOS ont été retirés en 0.4.0. Aucune de ces bibliothèques n’est empaquetée dans son ZIP local. |

@@ -9,9 +9,12 @@ DESTDIR="$stage" cmake --install build/linux --strip
 mkdir -p "$stage/DEBIAN" dist
 install -d -m 1777 "$stage/mnt/photovisio"
 arch=$(dpkg --print-architecture)
+version=$(sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' build/linux/CMakeCache.txt)
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid project version" >&2; exit 1; }
+name="Photovisio-Linux-$version"
 cat > "$stage/DEBIAN/control" <<EOF
 Package: photovisio
-Version: 0.7.1
+Version: $version
 Architecture: $arch
 Section: graphics
 Priority: optional
@@ -20,5 +23,9 @@ Depends: rclone (>= 1.60), fuse3, python3, libimage-exiftool-perl, libc6 (>= 2.3
 Recommends: qt6-image-formats-plugins, qt6-wayland
 Description: Photovisio photo and video browser (Linux preview)
 EOF
-dpkg-deb --build --root-owner-group "$stage" "dist/Photovisio-Linux-0.7.1-$arch.deb"
-tar --exclude='__pycache__' --exclude='*.pyc' --owner=0 --group=0 -czf dist/Photovisio-Linux-0.7.1-source.tar.gz linux docs/branding/photovisio.png LICENSE AUTHORS.md THIRD-PARTY-NOTICES.md
+dpkg-deb --build --root-owner-group "$stage" "dist/$name-$arch.deb"
+tar --owner=0 --group=0 -czf "dist/$name-source.tar.gz" \
+    linux/{CMakeLists.txt,*.cpp,*.h,*.inc,*.py,*.sh,*.desktop,README.md} \
+    common/*.h common/*.cpp Sources/CMpv/include/mpv/*.h \
+    docs/branding/photovisio.png LICENSE AUTHORS.md THIRD-PARTY-NOTICES.md
+(cd dist && sha256sum "$name-$arch.deb" "$name-source.tar.gz" > "$name-$arch.sha256")

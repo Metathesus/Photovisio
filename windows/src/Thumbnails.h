@@ -17,3 +17,4 @@ std::wstring childPath(const std::wstring &directory, const std::wstring &name);
 std::vector<Entry> listFolder(const std::wstring &path, bool directoriesOnly, DWORD &error,
                               const std::function<bool()> &cancelled, int limit = 0, bool all = false);
 Preview thumbnails(const Entry &item, const std::function<bool()> &cancelled);
+Preview thumbnails(const Entry &item, const std::function<bool()> &cancelled, const std::wstring &cacheRoot);

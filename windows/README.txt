@@ -1,4 +1,4 @@
-Photovisio 0.7.1   •   Windows x64
+Photovisio 0.8.0   •   Windows x64
 Version modifiée de Glance 0.6.34 (wards999) sous licence GNU GPL v3.
 Modified version of Glance 0.6.34 (wards999) under the GNU GPL v3.
 https://github.com/wards999/Glance/tree/v0.6.34
@@ -9,10 +9,10 @@ https://github.com/Metathesus/Photovisio
 
 FRANÇAIS
 
-Modifications Windows du 19 au 25 décembre 2026. Logiciel libre que vous
+Modifications Windows du 19 au 28 décembre 2026. Logiciel libre que vous
 pouvez copier, modifier et redistribuer sous GNU GPL v3, sans garantie.
 Voir LICENSE.txt, THIRD-PARTY-NOTICES.md, VIDEO-NOTICES.md et licences/.
-Sources de Photovisio et du moteur vidéo pv1, scripts et empreintes SHA-256
+Sources de Photovisio et du moteur vidéo pv2, scripts et empreintes SHA-256
 https://github.com/Metathesus/Photovisio/releases
 
 Décompressez l’archive dans un dossier de votre choix. Gardez
@@ -150,10 +150,10 @@ sont dans %LOCALAPPDATA%\Photovisio, y compris les aperçus réseau.
 
 ENGLISH
 
-Windows changes made on 19–25 December 2026. You may copy, modify and
+Windows changes made on 19–28 December 2026. You may copy, modify and
 redistribute this software under the GNU GPL v3, without warranty.
 See LICENSE.txt, THIRD-PARTY-NOTICES.md, VIDEO-NOTICES.md and licences/.
-Photovisio and pv1 video engine sources, build scripts and SHA-256 checksums
+Photovisio and pv2 video engine sources, build scripts and SHA-256 checksums
 https://github.com/Metathesus/Photovisio/releases
 
 Extract the archive and keep libmpv-2.dll next to Photovisio.exe.

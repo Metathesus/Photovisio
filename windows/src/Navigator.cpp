@@ -1,4 +1,5 @@
 #include "Navigator.h"
+#include "../../common/Slideshow.h"
 
 #include "Common.h"
 
@@ -65,15 +66,14 @@ std::vector<FileEntry> Navigator::nextAlbum(const std::wstring& folder,
     } while (FindNextFileW(find, &data));
     FindClose(find);
     sortEntries(siblings, SortOrder::Name, false);
-    bool found = false;
-    for (const auto& sibling : siblings) {
-        if (found) {
-            auto files = scan(sibling.path, extensions);
-            if (!files.empty()) return files;
-        }
-        if (samePath(sibling.path, folder)) found = true;
-    }
-    return {};
+    std::vector<FileEntry> files;
+    pv::nextAlbum(siblings,
+        [&](const FileEntry& item) { return samePath(item.path, folder); },
+        [&](const FileEntry& item) {
+            files = scan(item.path, extensions);
+            return !files.empty();
+        });
+    return files;
 }
 
 FileEntry Navigator::entryFor(const std::wstring& path) {

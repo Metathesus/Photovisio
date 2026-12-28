@@ -1,0 +1,46 @@
+name: Linux x64
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Qt, mpv and test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qt6-base-dev libqt6opengl6-dev libgl-dev qt6-qpa-plugins libmpv-dev rclone xvfb xauth ffmpeg libgl1-mesa-dri
+      - name: Build application and packages
+        run: bash linux/package.sh
+      - name: Test catalog, corrections and SMB
+        run: |
+          ctest --test-dir build/linux --output-on-failure --no-tests=error
+          python3 -B linux/test_mount.py "$(command -v rclone)" --config-only
+      - name: Exercise editing, transfers and slideshows on a virtual display
+        run: |
+          cmake -S linux -B build/linux-test -DCMAKE_CXX_FLAGS=-DPV_SMOKE -DBUILD_TESTING=OFF
+          cmake --build build/linux-test -j2
+          xvfb-run -a bash linux/test_gui.sh build/linux-test/photovisio
+      - name: Check package contents and checksums
+        working-directory: dist
+        run: |
+          sha256sum -c Photovisio-Linux-*.sha256
+          dpkg-deb -x Photovisio-Linux-*-amd64.deb ../build/deb-check
+          test -x ../build/deb-check/usr/bin/photovisio
+          cmp ../linux/smb.py ../build/deb-check/usr/lib/photovisio/smb.py
+          tar -tzf Photovisio-Linux-*-source.tar.gz > ../build/source-list
+          grep -Fx linux/CMakeLists.txt ../build/source-list
+          grep -Fx linux/test_catalog.cpp ../build/source-list
+          grep -Fx common/MediaRules.h ../build/source-list
+          grep -Fx common/RulesTest.cpp ../build/source-list

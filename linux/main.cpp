@@ -1,5 +1,6 @@
 // Photovisio Linux — GPL-3.0
 #include "Catalog.h"
+#include "../common/Slideshow.h"
 #include "Controls.h"
 #include "Exif.h"
 #include "Network.h"
@@ -297,19 +298,19 @@ class Browser : public QMainWindow {
                 int cmp=collator.compare(a.fileName(),b.fileName());
                 return cmp?cmp<0:a.fileName()<b.fileName();
             });
-            bool after=false;
-            for (const auto &sibling:siblings) {
-                if (!after) {after=sibling.absoluteFilePath()==dir;continue;}
-                if (!sibling.isReadable() || !sibling.isExecutable()) continue;
-                auto files=QDir(sibling.absoluteFilePath()).entryInfoList(
-                    QDir::AllDirs|QDir::Files|QDir::NoDotAndDotDot|QDir::NoSymLinks,QDir::NoSort);
-                for (auto &file:files) {
-                    auto kind=kindOf(file);
-                    if ((kind==Kind::Photo && mode!=Catalog::Videos) || (kind==Kind::Video && mode!=Catalog::Photos))
-                        return {sibling.absoluteFilePath(),files};
-                }
-            }
-            return {};
+            QFileInfoList files;
+            auto next=pv::nextAlbum(siblings,
+                [&](const QFileInfo &sibling){ return sibling.absoluteFilePath()==dir; },
+                [&](const QFileInfo &sibling){
+                    if (!sibling.isReadable() || !sibling.isExecutable()) return false;
+                    files=QDir(sibling.absoluteFilePath()).entryInfoList(
+                        QDir::AllDirs|QDir::Files|QDir::NoDotAndDotDot|QDir::NoSymLinks,QDir::NoSort);
+                    return std::any_of(files.cbegin(),files.cend(),[&](const QFileInfo &file){
+                        return pv::playable(kindOf(file),pv::Filter(mode));
+                    });
+                });
+            if (next==siblings.cend()) return {};
+            return {next->absoluteFilePath(),files};
         }));
     }
 #include "Editing.inc"

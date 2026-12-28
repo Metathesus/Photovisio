@@ -2,8 +2,9 @@
 #pragma once
 #include <QtWidgets>
 #include <QtConcurrent>
+#include "../common/MediaRules.h"
 
-enum class Kind { Folder, Photo, Video, Other };
+using Kind = pv::Kind;
 inline QIcon playIcon() {
     QPixmap pm(64,64);
     pm.fill(Qt::transparent);
@@ -37,7 +38,12 @@ public:
         p->restore();
     }
 };
-inline const QStringList movies{"mp4","mkv","avi","mov","webm","m4v","wmv","mpg","mpeg","mts","m2ts"};
+inline const QStringList movies = [] {
+    QStringList names;
+    for (auto type : pv::videoTypes)
+        if (!type.windowsOnly) names << QString::fromLatin1(type.suffix.data(), type.suffix.size());
+    return names;
+}();
 inline Kind kindOf(const QFileInfo &file) {
     if (file.isDir()) return Kind::Folder;
     static const auto formats = QImageReader::supportedImageFormats();
@@ -59,14 +65,15 @@ inline QString pixels(QSize size) {
 class Catalog final : public QAbstractTableModel {
 public:
     enum Column { Name, Type, Size, Modified, Created, Resolution, Columns };
-    enum Filter { Media, Photos, Videos, All };
+    static constexpr int Media = int(pv::Filter::Media), Photos = int(pv::Filter::Photos),
+                         Videos = int(pv::Filter::Videos), All = int(pv::Filter::All);
     struct Entry {
         QFileInfo file;
         Kind kind;
         QIcon preview;
         QSize size;
         bool measured=false;
-        bool media() const { return kind==Kind::Photo || kind==Kind::Video; }
+        bool media() const { return pv::playable(kind); }
     };
     QList<Entry> rows;
     QList<int> playlist;
@@ -124,8 +131,7 @@ public:
         for (auto &file : files) {
             Kind kind=kindOf(file);
             if (!file.fileName().contains(query,Qt::CaseInsensitive)) continue;
-            if (kind!=Kind::Folder && ((filter!=All && kind==Kind::Other) ||
-                (filter==Photos && kind!=Kind::Photo) || (filter==Videos && kind!=Kind::Video))) continue;
+            if (!pv::visible(kind, pv::Filter(filter))) continue;
             auto size=sizes.constFind(file.fileName());
             rows.append(Entry{file,kind,{},size==sizes.end()?QSize():size.value(),size!=sizes.end()});
         }

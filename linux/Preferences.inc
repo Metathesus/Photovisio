@@ -48,7 +48,7 @@
             return form;
         };
         auto general=page("Général");
-        auto app=group(general,"Photovisio 0.7.1");
+        auto app=group(general,"Photovisio " PHOTOVISIO_VERSION_TEXT);
         app->addRow(new QLabel("Visionneuse photo et vidéo · Linux · Qt 6"));
         auto startupPage=page("Démarrage");
         auto startup=group(startupPage,"Dossier de démarrage");
@@ -139,7 +139,7 @@
         auto slides=page("Diaporama");
         auto timing=group(slides,"Durée");
         auto duration=new QSpinBox;
-        duration->setRange(1,300);
+        duration->setRange(pv::minSeconds,pv::maxSeconds);
         duration->setSuffix(" s");
         duration->setValue(interval);
         timing->addRow("Chaque photo",duration);
@@ -172,7 +172,7 @@
         tabs->addTab(net,"Réseau");
         network.populate(net,playing>=0);
         auto about=page("Informations");
-        auto info=group(about,"Photovisio 0.7.1 · Linux");
+        auto info=group(about,"Photovisio " PHOTOVISIO_VERSION_TEXT " · Linux");
         info->addRow(new QLabel("Licence GNU GPL v3 · Metathesus et contributeurs"));
         auto link=new QLabel("<a style='color:#9dd2ff' href='https://github.com/Metathesus/Photovisio'>Code source et documentation</a>");
         link->setOpenExternalLinks(true);
